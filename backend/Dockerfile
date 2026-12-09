@@ -7,10 +7,7 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
 
-RUN npm run tsc
-RUN mkdir -p dist/routes/openapi dist/types/schemas \
-  && cp src/routes/openapi/openapi.json dist/routes/openapi/openapi.json \
-  && cp src/types/schemas/*.json dist/types/schemas/
+RUN npm run bundle:openapi && npm run tsc
 
 FROM node:25.3-alpine
 WORKDIR /app

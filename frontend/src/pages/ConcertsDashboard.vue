@@ -36,6 +36,18 @@
       </div>
     </div>
 
+    <div v-if="dashboardError || (!allConcertsOpen && allConcertsError)" class="load-error">
+      <p role="alert">{{ dashboardError ?? allConcertsError }}</p>
+      <button
+        class="secondary"
+        type="button"
+        :disabled="dashboardLoading || allConcertsLoading"
+        @click="refreshData"
+      >
+        {{ dashboardLoading ? "Loading…" : "Try again" }}
+      </button>
+    </div>
+
     <StatsRow
       :stats="stats"
       :concerts-total="pastConcertsTotal"
@@ -77,7 +89,7 @@
     <AllConcertsView
       v-else-if="allConcertsOpen"
       :loading="allConcertsLoading"
-      :error="allConcertsError"
+      :error="dashboardError ? null : allConcertsError"
       :page-size-options="pageSizeOptions"
       :page-size="pageSize"
       :current-page="currentPage"
@@ -89,6 +101,7 @@
       :search="concertsSearch"
       :participant-name="concertsParticipantName"
       @close="closeAllConcerts"
+      @retry="loadAllConcerts"
       @update:pageSize="pageSize = $event as (typeof pageSizeOptions)[number]"
       @update:search="concertsSearch = $event"
       @prev-page="prevPage"
@@ -231,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { isAxiosError } from "axios";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import StatsRow from "../components/StatsRow.vue";
 import ConcertsTable from "../components/ConcertsTable.vue";
@@ -281,6 +295,8 @@ import type {
 } from "../api/types";
 
 const stats = ref<StatsDto | null>(null);
+const dashboardLoading = ref(false);
+const dashboardError = ref<string | null>(null);
 const concerts = ref<ConcertListItemDto[]>([]);
 const allConcerts = ref<ConcertListItemDto[]>([]);
 const allConcertsOpen = ref(false);
@@ -469,15 +485,27 @@ const ticketTotals = computed(() => {
   }
   return { total, thisYear };
 });
+function concertLoadError(error: unknown) {
+  if (isAxiosError(error)) {
+    if (error.response?.status === 503 && error.response.data?.code === "DATABASE_UNAVAILABLE") {
+      return "The database is unavailable. Try again when the database is running.";
+    }
+    if (!error.response || error.response.status === 502 || error.response.status === 504) {
+      return "The backend is not responding. Check that the backend is running and try again.";
+    }
+  }
+  return "Could not load the concert overview. Try again.";
+}
+
 async function loadAllConcerts() {
   allConcertsLoading.value = true;
-  allConcertsError.value = null;
 
   try {
     allConcerts.value = await getAllConcerts();
+    allConcertsError.value = null;
     await syncParticipantCounts();
-  } catch (e: any) {
-    allConcertsError.value = e?.message ?? "Failed to load all concerts.";
+  } catch (error) {
+    allConcertsError.value = concertLoadError(error);
   } finally {
     allConcertsLoading.value = false;
   }
@@ -752,6 +780,7 @@ const filteredConcerts = computed(() => {
       )
     : null;
   return allConcerts.value.filter((concert) => {
+    if (!isPastOrToday(concert.date)) return false;
     if (eventIdsForParticipant && !eventIdsForParticipant.has(concert.id)) {
       return false;
     }
@@ -1196,45 +1225,33 @@ function nextVenuesPage() {
 }
 
 async function refreshData() {
-  const [statsResponse, concertsResponse, participants] = await Promise.all([
-    getStats(),
-    getLastConcerts(10),
-    getConcertParticipants(),
-  ]);
-  stats.value = {
-    ...statsResponse,
-    participantsCount: participants.length,
-  };
-  concerts.value = concertsResponse;
+  dashboardLoading.value = true;
+  try {
+    const [statsResponse, concertsResponse, participants] = await Promise.all([
+      getStats(),
+      getLastConcerts(10),
+      getConcertParticipants(),
+    ]);
+    stats.value = {
+      ...statsResponse,
+      participantsCount: participants.length,
+    };
+    concerts.value = concertsResponse;
+    dashboardError.value = null;
 
-  if (allConcerts.value.length === 0) {
     await loadAllConcerts();
-  }
-  if (allBands.value.length === 0) {
     await loadAllBands();
-  }
-  if (allActs.value.length === 0) {
     await loadAllActs();
-  }
-  if (allVenues.value.length === 0) {
     await loadAllVenues();
+    if (allParticipantsOpen.value || allParticipants.value.length > 0) {
+      await loadAllParticipants();
+    }
+    await syncParticipantCounts();
+  } catch (error) {
+    dashboardError.value = concertLoadError(error);
+  } finally {
+    dashboardLoading.value = false;
   }
-  if (allConcertsOpen.value || allConcerts.value.length > 0) {
-    await loadAllConcerts();
-  }
-  if (allBandsOpen.value || allBands.value.length > 0) {
-    await loadAllBands();
-  }
-  if (allActsOpen.value || allActs.value.length > 0) {
-    await loadAllActs();
-  }
-  if (allVenuesOpen.value || allVenues.value.length > 0) {
-    await loadAllVenues();
-  }
-  if (allParticipantsOpen.value || allParticipants.value.length > 0) {
-    await loadAllParticipants();
-  }
-  await syncParticipantCounts();
 }
 
 async function syncParticipantCounts() {
@@ -1715,6 +1732,23 @@ async function handleEventUpdated() {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.load-error p {
+  margin: 0;
 }
 
 /* removed dashboard upcoming filter */

@@ -7,6 +7,13 @@
       <div v-if="loading" class="hint">Loading all concerts...</div>
     </div>
 
+    <div v-if="error" class="error">
+      <p role="alert">{{ error }}</p>
+      <button class="secondary" type="button" :disabled="loading" @click="$emit('retry')">
+        {{ loading ? "Loading…" : "Try again" }}
+      </button>
+    </div>
+
     <div class="filter-row">
       <label class="filter-label" for="concerts-search">Search</label>
       <div class="filter-input">
@@ -82,9 +89,6 @@
       @select="$emit('select', $event)"
     />
 
-    <div v-if="error" class="error">
-      {{ error }}
-    </div>
   </div>
 </template>
 
@@ -110,6 +114,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "close"): void;
+  (e: "retry"): void;
   (e: "update:pageSize", value: string): void;
   (e: "update:search", value: string): void;
   (e: "prev-page"): void;

@@ -2,6 +2,7 @@ import path from 'path';
 import { Request, Response } from 'express';
 
 import { getConnection } from '../config/db';
+import { sendReadError } from '../utils/sendReadError';
 import JSONSchemaValidator from '../utils/JSONSchemaValidator';
 
 
@@ -17,8 +18,7 @@ export const get_AllConcertParticipants = async (req: Request, res: Response) =>
         const rows = await connection.query(`SELECT * FROM ${table_name}`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching Concert-Participants:', error);
-        res.status(500).send('Error fetching Concert-Participants');
+        sendReadError(res, error, 'Error fetching Concert-Participants', Boolean(connection));
     } finally {
         if (connection) connection.end();
     }

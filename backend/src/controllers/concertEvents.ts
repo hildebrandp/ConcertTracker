@@ -2,6 +2,7 @@ import path from 'path';
 import { Request, Response } from 'express';
 
 import { getConnection } from '../config/db';
+import { sendReadError } from '../utils/sendReadError';
 import JSONSchemaValidator from '../utils/JSONSchemaValidator';
 
 
@@ -217,8 +218,7 @@ export const get_ConcertOverview = async (req: Request, res: Response) => {
         console.debug(`-> Return elements [ ${rows.length} ]`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching Concert-Events:', error);
-        res.status(500).send('Error fetching Concert-Events');
+        sendReadError(res, error, 'Error fetching Concert-Events', Boolean(connection));
     } finally {
         if (connection) connection.end();
     }
@@ -233,8 +233,7 @@ export const get_AllConcertEvents = async (req: Request, res: Response) => {
         console.debug(`-> Return elements [ ${rows.length} ]`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching Concert-Events:', error);
-        res.status(500).send('Error fetching Concert-Events');
+        sendReadError(res, error, 'Error fetching Concert-Events', Boolean(connection));
     } finally {
         if (connection) connection.end();
     }

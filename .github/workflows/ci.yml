@@ -1,0 +1,82 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: concert_tracker
+      DB_USER: concerttracker
+      DB_PASSWORD: ci-test-password
+      BACKEND_HOST: 127.0.0.1
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: concert_tracker
+          MARIADB_USER: concerttracker
+          MARIADB_PASSWORD: ci-test-password
+          MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Build backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm run bundle:openapi
+          npm run tsc
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_USE_MOCK: "false"
+        run: |
+          npm ci
+          npm run build
+
+      - name: Import database schema and seed test record
+        env:
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          {
+            cat backend/database/concert_tracker.sql
+            echo "INSERT INTO ConcertVenues (id, name) VALUES (1, 'CI smoke-test venue');"
+          } | docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" \
+            mariadb --user="$DB_USER" "$DB_NAME"
+
+      - name: Check that the API reads from MariaDB
+        working-directory: backend
+        run: |
+          node dist/index.js > "$RUNNER_TEMP/concerttracker-backend.log" 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/concerttracker-backend.log"' EXIT
+
+          curl --fail --silent --show-error --retry 20 --retry-connrefused \
+            --retry-delay 1 --max-time 5 http://127.0.0.1:4242/docs/ >/dev/null
+          curl --fail --silent --show-error --max-time 10 \
+            http://127.0.0.1:4242/api/concertVenues/1 > "$RUNNER_TEMP/concerttracker-venue.json"
+          node -e 'const venue = require(process.argv[1]); require("node:assert/strict").equal(venue.name, "CI smoke-test venue")' \
+            "$RUNNER_TEMP/concerttracker-venue.json"

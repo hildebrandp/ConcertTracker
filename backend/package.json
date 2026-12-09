@@ -6,10 +6,10 @@
   "scripts": {
     "tsc": "tsc",
     "test": "jest --verbose",
-    "dev": "nodemon src/index.ts",
+    "dev": "nodemon --watch src --watch tsconfig.json --ext ts,json --exec \"tsc && node dist/index.js\"",
     "validate:docs": "openapi validate ./src/routes/openapi/openapi.json",
     "bundle:openapi": "npx redocly bundle src/types/openapi.json -o src/routes/openapi/openapi.json",
-    "setup": "npm run validate:docs && npm run bundle:openapi && npm run tsc"
+    "setup": "npm run bundle:openapi && npm run validate:docs && npm run tsc"
   },
   "repository": {
     "type": "git",
@@ -22,22 +22,21 @@
   },
   "homepage": "https://github.com/hildebrandp/ConcertTracker/#readme",
   "devDependencies": {
-    "@redocly/cli": "^2.14.5",
-    "@types/node": "^25.0.9",
+    "@redocly/cli": "^2.89.0",
+    "@types/node": "^26.6.11",
     "@types/swagger-ui-express": "^4.1.8",
-    "json-schema-to-typescript": "^15.0.4",
-    "nodemon": "^3.1.11",
-    "openapi-typescript": "^7.10.1",
-    "ts-node": "^10.9.2",
-    "typescript": "~5.4.5"
+    "json-schema-to-typescript": "^16.0.0",
+    "nodemon": "^3.1.14",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
   },
   "dependencies": {
     "@types/express": "^5.0.6",
-    "ajv": "^8.17.1",
-    "dotenv": "^17.2.3",
-    "express": "^5.2.1",
-    "mariadb": "^3.4.5",
+    "ajv": "^8.20.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mariadb": "^3.5.5",
     "swagger-ui-express": "^5.0.1",
-    "yaml": "^2.8.2"
+    "yaml": "^2.9.1"
   }
 }

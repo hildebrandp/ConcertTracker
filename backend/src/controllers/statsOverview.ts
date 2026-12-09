@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 
 import { getConnection } from '../config/db';
+import { sendReadError } from '../utils/sendReadError';
 
 const table_name_ConcertEvents = 'ConcertEvents';
 const table_name_ConcertBands = 'ConcertBands';
@@ -41,8 +42,7 @@ export const get_StatsOverview = async (req: Request, res: Response) => {
         
         res.json(statsOverview);
     } catch (error) {
-        console.error('Error fetching StatsOverview:', error);
-        res.status(500).send('Error fetching StatsOverview');
+        sendReadError(res, error, 'Error fetching StatsOverview', Boolean(connection));
     } finally {
         if (connection) connection.end();
     }

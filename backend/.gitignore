@@ -10,8 +10,5 @@ src/routes/openapi/**
 # Ignore dist folder
 dist
 
-# Ignore package-lock.json
-package-lock.json
-
 # Ignore updates on .env file
 .env

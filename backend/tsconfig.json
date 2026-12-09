@@ -10,7 +10,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/routes/openapi/**/*.json"
+    "src/routes/openapi/**/*.json",
+    "src/types/schemas/**/*.json"
   ],
   "exclude": [
     "node_modules"
