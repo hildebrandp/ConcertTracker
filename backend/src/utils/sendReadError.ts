@@ -6,7 +6,7 @@ export function sendReadError(
     message: string,
     hasConnection: boolean,
 ) {
-    console.error(message, error);
+    console.error(message);
     if (!hasConnection || (error instanceof Error && 'fatal' in error && error.fatal === true)) {
         return res.status(503).json({
             code: 'DATABASE_UNAVAILABLE',

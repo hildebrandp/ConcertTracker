@@ -29,25 +29,9 @@ class JSONSchemaValidator {
             // Compile the schema
             const validate: ValidateFunction = this.ajv.compile(schema);
 
-            // Validate the object
-            const isValid = validate(object);
-
-            if (isValid) {
-                return true; // Object is valid
-            }
-
-            // Print validation errors
-            console.error('Validation failed with the following errors:');
-            validate.errors?.forEach((error) => {
-                console.error(
-                    `  - ${error.instancePath || '/'} ${error.message} (schema path: ${error.schemaPath})`
-                );
-                console.error(error);
-            });
-
-            return false; // Object is invalid
-        } catch (error: any) {
-            console.error(`Error during validation: ${error.message}`);
+            return validate(object);
+        } catch {
+            console.error('Error during schema validation.');
             return false;
         }
     }

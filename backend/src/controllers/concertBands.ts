@@ -1,7 +1,7 @@
 import path from 'path';
 import { Request, Response } from 'express';
 
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
 import JSONSchemaValidator from '../utils/JSONSchemaValidator';
 
 
@@ -14,11 +14,11 @@ const validator = new JSONSchemaValidator();
 export const get_AllConcertBands = async (req: Request, res: Response) => {
     let connection;
     try {
-        connection = await getConnection();
-        const rows = await connection.query(`SELECT * FROM ${table_name_ConcertBands}`);
+        connection = await getConcertConnection(res);
+        const rows = await connection.query(`SELECT * FROM ${table_name_ConcertBands} WHERE user_id = @concert_owner`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching Concert-Bands:', error);
+        console.error('Error fetching Concert-Bands.');
         res.status(500).send('Error fetching Concert-Bands');
     } finally {
         if (connection) connection.end();
@@ -35,8 +35,8 @@ export const get_ConcertBand_ById = async (req: Request, res: Response) => {
     }
 
     try {
-        connection = await getConnection();
-        const query = `SELECT * FROM ${table_name_ConcertBands} WHERE id = ?`;
+        connection = await getConcertConnection(res);
+        const query = `SELECT * FROM ${table_name_ConcertBands} WHERE user_id = @concert_owner AND id = ?`;
         const rows = await connection.query(query, [id]); // Use parameterized query to prevent SQL injection
 
         if (rows.length === 0) {
@@ -45,7 +45,7 @@ export const get_ConcertBand_ById = async (req: Request, res: Response) => {
 
         res.json(rows[0]); // Send the first result
     } catch (error) {
-        console.error('Error fetching Concert-Bands:', error);
+        console.error('Error fetching Concert-Bands.');
         res.status(500).send('Error fetching Concert-Bands');
     } finally {
         if (connection) connection.end();
@@ -75,11 +75,11 @@ export const create_ConcertBand = async (req: Request, res: Response) => {
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Insert the new venue into the database
-        const query = `INSERT INTO ${table_name_ConcertBands} (name, genre, origin_country, rating, notes, link, website) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)`;
+        const query = `INSERT INTO ${table_name_ConcertBands} (user_id, name, genre, origin_country, rating, notes, link, website)
+            VALUES (@concert_owner, ?, ?, ?, ?, ?, ?, ?)`;
 
         const result = await connection.query(query, [name, genre, origin_country, rating, notes, link, website]);
 
@@ -95,7 +95,7 @@ export const create_ConcertBand = async (req: Request, res: Response) => {
             res.status(400).json({ message: 'Failed to create Concert-Band in database' });
         }
     } catch (error) {
-        console.error('Error creating Concert-Band:', error);
+        console.error('Error creating Concert-Band.');
         res.status(500).json({ message: 'Error creating Concert-Band' });
     } finally {
         if (connection) connection.end();
@@ -117,11 +117,11 @@ export const update_ConcertBand_ById = async (req: Request, res: Response) => {
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Check if the concert venue exists
         const [existingVenue] = await connection.query(
-            `SELECT * FROM ${table_name_ConcertBands} WHERE id = ?`,
+            `SELECT * FROM ${table_name_ConcertBands} WHERE user_id = @concert_owner AND id = ?`,
             [id]
         );
 
@@ -141,7 +141,7 @@ export const update_ConcertBand_ById = async (req: Request, res: Response) => {
         } = bandData;
 
         const query = `UPDATE ${table_name_ConcertBands} SET name = ?, genre = ?, origin_country = ?, rating = ?, notes = ?, 
-            link = ?, website = ? WHERE id = ?`;
+            link = ?, website = ? WHERE user_id = @concert_owner AND id = ?`;
 
         const result = await connection.query(query, [name, genre, origin_country, rating, notes, link, website, id]);
 
@@ -151,7 +151,7 @@ export const update_ConcertBand_ById = async (req: Request, res: Response) => {
             res.status(400).json({ message: 'Failed to update Concert-Band' });
         }
     } catch (error) {
-        console.error('Error updating Concert-Band:', error);
+        console.error('Error updating Concert-Band.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();
@@ -168,11 +168,11 @@ export const delete_ConcertBand_ById = async (req: Request, res: Response) => {
     }
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
         await connection.beginTransaction();
 
         const [existingBand] = await connection.query(
-            `SELECT * FROM ${table_name_ConcertBands} WHERE id = ?`,
+            `SELECT * FROM ${table_name_ConcertBands} WHERE user_id = @concert_owner AND id = ?`,
             [id]
         );
 
@@ -182,8 +182,8 @@ export const delete_ConcertBand_ById = async (req: Request, res: Response) => {
             return;
         }
 
-        await connection.query(`DELETE FROM ${table_name_EventBands} WHERE band_id = ?`, [id]);
-        await connection.query(`DELETE FROM ${table_name_ConcertBands} WHERE id = ?`, [id]);
+        await connection.query(`DELETE FROM ${table_name_EventBands} WHERE user_id = @concert_owner AND band_id = ?`, [id]);
+        await connection.query(`DELETE FROM ${table_name_ConcertBands} WHERE user_id = @concert_owner AND id = ?`, [id]);
 
         await connection.commit();
         res.status(200).json({ message: 'Concert-Band deleted successfully' });
@@ -192,10 +192,10 @@ export const delete_ConcertBand_ById = async (req: Request, res: Response) => {
             try {
                 await connection.rollback();
             } catch (rollbackError) {
-                console.error('Rollback failed:', rollbackError);
+                console.error('Rollback failed.');
             }
         }
-        console.error('Error deleting Concert-Band:', error);
+        console.error('Error deleting Concert-Band.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();

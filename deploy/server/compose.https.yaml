@@ -1,0 +1,50 @@
+services:
+  backend:
+    environment:
+      CLIENT_ORIGIN: https://${CONCERTTRACKER_DOMAIN:?Set the public hostname}
+      TRUSTED_PROXY_ADDRESSES: ${CONCERTTRACKER_FRONTEND_IP:-172.30.177.2}
+      REQUIRE_ADMIN_MFA: "true"
+
+  frontend:
+    ports: !reset []
+    environment:
+      TRUSTED_EDGE_PROXY_CIDR: ${CONCERTTRACKER_CADDY_IP:-172.30.178.2}/32
+    networks:
+      default:
+        ipv4_address: ${CONCERTTRACKER_FRONTEND_IP:-172.30.177.2}
+      edge:
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CONCERTTRACKER_DOMAIN: ${CONCERTTRACKER_DOMAIN:?Set the public hostname}
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: ${CONCERTTRACKER_CADDY_IP:-172.30.178.2}
+
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${CONCERTTRACKER_APP_SUBNET:-172.30.177.0/28}
+          ip_range: ${CONCERTTRACKER_APP_DYNAMIC_RANGE:-172.30.177.8/29}
+  edge:
+    ipam:
+      config:
+        - subnet: ${CONCERTTRACKER_EDGE_SUBNET:-172.30.178.0/28}
+          ip_range: ${CONCERTTRACKER_EDGE_DYNAMIC_RANGE:-172.30.178.8/29}
+
+volumes:
+  caddy_data:
+  caddy_config:

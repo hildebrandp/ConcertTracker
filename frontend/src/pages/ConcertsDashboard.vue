@@ -9,9 +9,7 @@
         <div class="sub">Overview and recent activity</div>
       </div>
       <div class="header-actions">
-        <button class="secondary" type="button" @click="toggleSettings">
-          Settings
-        </button>
+        <slot name="account-actions" :open-general-settings="openGeneralSettings" />
         <button class="primary" type="button" @click="openCreate">
           Add event
         </button>
@@ -19,16 +17,12 @@
     </header>
 
     <div v-if="settingsOpen" class="settings-backdrop" @click.self="closeSettings">
-      <div class="settings-panel" role="dialog" aria-modal="true">
+      <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="general-settings-title">
         <div class="settings-header">
-          <div class="settings-title">Settings</div>
+          <h2 id="general-settings-title" class="settings-title">General settings</h2>
           <button class="close" type="button" @click="closeSettings">Close</button>
         </div>
         <div class="settings-body">
-          <label class="theme-toggle">
-            <input v-model="darkMode" type="checkbox" />
-            <span>Dark mode</span>
-          </label>
           <template v-if="databaseBackupAvailable">
             <button class="secondary" type="button" :disabled="backupBusy" @click="downloadBackup">
               Export Database
@@ -46,19 +40,19 @@
               </label>
               <label>
                 <input v-model="importMode" type="radio" value="replace" name="database-import-mode" />
-                Replace all existing data with this backup
+                Replace my concert data with this backup
               </label>
-              <button class="secondary" type="button" :disabled="!importMode" @click="restoreBackup">
+              <button class="secondary" type="button" :disabled="!importMode" @click="requestBackupRestore">
                 Import selected backup
               </button>
               <button class="secondary" type="button" @click="resetBackupSelection">Cancel</button>
             </fieldset>
             <p v-if="backupBusy" role="status">Processing backup…</p>
-            <p v-if="backupError" role="alert">{{ backupError }}</p>
-            <p v-if="backupMessage" role="status">{{ backupMessage }}</p>
           </template>
-          <button class="danger" type="button" :disabled="backupBusy" @click="confirmClearAll">
-            Delete all data
+          <p v-if="backupError" role="alert">{{ backupError }}</p>
+          <p v-if="backupMessage" role="status">{{ backupMessage }}</p>
+          <button class="danger" type="button" :disabled="backupBusy" @click="sensitiveAction = 'clear_concerts'">
+            Delete my concert data
           </button>
         </div>
       </div>
@@ -251,6 +245,7 @@
       :venue="venueDetails"
       :error="venueDetailsError"
       :saving="venueDetailsSaving"
+      :can-edit="canManageVenues"
       @close="closeVenueDetails"
       @save="saveVenueDetails"
       @delete-venue="confirmDeleteVenue"
@@ -265,6 +260,9 @@
       @updated="handleEventUpdated"
     />
 
+    <ConfirmSensitiveAction v-if="sensitiveAction" :action="sensitiveAction"
+      @cancel="sensitiveAction = undefined" @confirmed="runConfirmedAction" />
+
     <footer class="version-footer">
       Frontend v{{ frontendVersion }} · Backend v{{ backendVersion }}
     </footer>
@@ -274,10 +272,14 @@
 <script setup lang="ts">
 import { isAxiosError } from "axios";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+
+defineProps<{ canManageVenues: boolean }>();
 import StatsRow from "../components/StatsRow.vue";
 import ConcertsTable from "../components/ConcertsTable.vue";
 import ConcertDetailsModal from "../components/ConcertDetailsModal.vue";
 import BandDetailsModal from "../components/BandDetailsModal.vue";
+import ConfirmSensitiveAction from "../components/ConfirmSensitiveAction.vue";
+import type { SensitiveAction } from "../api/authApi";
 import VenueDetailsModal from "../components/VenueDetailsModal.vue";
 import AddEventModal from "../components/AddEventModal.vue";
 import AllConcertsView from "../components/dashboard/AllConcertsView.vue";
@@ -400,12 +402,12 @@ const createOpen = ref(false);
 const updateOpen = ref(false);
 const updateEventId = ref<number | null>(null);
 const reopenEventId = ref<number | null>(null);
-const darkMode = ref(false);
 const settingsOpen = ref(false);
 const backupInput = ref<HTMLInputElement | null>(null);
 const backupFile = ref<File | null>(null);
 const importMode = ref<DatabaseImportMode | null>(null);
 const backupBusy = ref(false);
+const sensitiveAction = ref<SensitiveAction>();
 const backupError = ref("");
 const backupMessage = ref("");
 const frontendVersion = import.meta.env.VITE_FRONTEND_VERSION ?? "dev";
@@ -705,8 +707,8 @@ function closeAllViews() {
 }
 
 
-function toggleSettings() {
-  settingsOpen.value = !settingsOpen.value;
+function openGeneralSettings() {
+  settingsOpen.value = true;
 }
 
 function closeSettings() {
@@ -1312,21 +1314,7 @@ async function syncParticipantCounts() {
   }
 }
 
-onMounted(() => {
-  const saved = localStorage.getItem("concert-tracker:dark-mode");
-  if (saved !== null) {
-    darkMode.value = saved === "true";
-  } else {
-    darkMode.value = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-  }
-  document.body.classList.toggle("dark", darkMode.value);
-  refreshData();
-});
-
-watch(darkMode, (enabled) => {
-  localStorage.setItem("concert-tracker:dark-mode", String(enabled));
-  document.body.classList.toggle("dark", enabled);
-});
+onMounted(refreshData);
 
 watch(
   anyModalOpen,
@@ -1548,6 +1536,22 @@ async function downloadBackup() {
   }
 }
 
+function requestBackupRestore() {
+  if (importMode.value === "replace") sensitiveAction.value = "replace_backup";
+  else void restoreBackup();
+}
+
+async function runConfirmedAction() {
+  const action = sensitiveAction.value;
+  sensitiveAction.value = undefined;
+  if (action === "replace_backup") await restoreBackup();
+  if (action === "clear_concerts") await deleteMyConcertData();
+}
+
+function confirmationExpired(error: unknown) {
+  return isAxiosError(error) && error.response?.data?.code === "REAUTHENTICATION_REQUIRED";
+}
+
 async function restoreBackup() {
   const file = backupFile.value;
   const mode = importMode.value;
@@ -1564,6 +1568,8 @@ async function restoreBackup() {
   } catch (error) {
     if (error instanceof SyntaxError) {
       backupError.value = "This file does not contain valid JSON.";
+    } else if (confirmationExpired(error)) {
+      backupError.value = "Your confirmation expired. Confirm the import again.";
     } else if (isAxiosError(error)) {
       backupError.value = error.response?.status === 413
         ? "The backup exceeds the upload limit."
@@ -1576,17 +1582,11 @@ async function restoreBackup() {
   }
 }
 
-async function confirmClearAll() {
-  const ok = window.confirm(
-    "Delete ALL data (events, bands, venues, participants)? This cannot be undone."
-  );
-  if (!ok) return;
-  const confirmText = window.prompt(
-    "Type DELETE to confirm clearing all data."
-  );
-  if (confirmText !== "DELETE") {
-    return;
-  }
+async function deleteMyConcertData() {
+  if (backupBusy.value) return;
+  backupBusy.value = true;
+  backupError.value = "";
+  backupMessage.value = "";
 
   try {
     await clearAllData();
@@ -1602,8 +1602,13 @@ async function confirmClearAll() {
     allVenues.value = [];
     allParticipants.value = [];
     await refreshData();
-  } catch (e: any) {
-    detailsError.value = e?.message ?? "Failed to delete all data.";
+    backupMessage.value = "Your concert data was deleted.";
+  } catch (error) {
+    backupError.value = confirmationExpired(error)
+      ? "Your confirmation expired. Confirm the deletion again."
+      : "Could not delete your concert data.";
+  } finally {
+    backupBusy.value = false;
   }
 }
 
@@ -1819,18 +1824,6 @@ async function handleEventUpdated() {
   flex-wrap: wrap;
 }
 
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: rgba(0, 0, 0, 0.7);
-}
-
-.theme-toggle input {
-  accent-color: #111;
-}
-
 .dashboard-tables {
   display: flex;
   flex-direction: column;
@@ -1890,6 +1883,7 @@ async function handleEventUpdated() {
 }
 
 .settings-title {
+  margin: 0;
   font-size: 14px;
   font-weight: 700;
 }

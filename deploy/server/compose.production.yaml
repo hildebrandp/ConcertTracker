@@ -1,0 +1,6 @@
+name: concerttracker-server
+
+include:
+  - path:
+      - compose.yaml
+      - compose.https.yaml

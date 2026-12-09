@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
 
 const table_name_ConcertBands = 'ConcertBands';
 const table_name_ConcertEvents = 'ConcertEvents';
@@ -12,7 +12,7 @@ export const get_EventBandSummaries = async (_req: Request, res: Response) => {
 
     let connection;
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         const query = `
             SELECT
@@ -24,9 +24,10 @@ export const get_EventBandSummaries = async (_req: Request, res: Response) => {
                 v.name AS venue_name,
                 eb.rating AS rating
             FROM ${table_name_EventBands} eb
-            JOIN ${table_name_ConcertEvents} e ON e.id = eb.event_id
-            JOIN ${table_name_ConcertBands} b ON b.id = eb.band_id
+            JOIN ${table_name_ConcertEvents} e ON e.id = eb.event_id AND e.user_id = eb.user_id
+            JOIN ${table_name_ConcertBands} b ON b.id = eb.band_id AND b.user_id = eb.user_id
             JOIN ${table_name_ConcertVenues} v ON v.id = e.venue_id
+            WHERE eb.user_id = @concert_owner
             ORDER BY e.datetime DESC, b.name ASC
         `;
 
@@ -43,7 +44,7 @@ export const get_EventBandSummaries = async (_req: Request, res: Response) => {
         console.debug(`-> Return elements [ ${serializedRows.length} ]`);
         res.json(serializedRows);
     } catch (error) {
-        console.error('Error fetching Event-Band summaries:', error);
+        console.error('Error fetching Event-Band summaries.');
         res.status(500).send('Error fetching Event-Band summaries');
     } finally {
         if (connection) connection.end();

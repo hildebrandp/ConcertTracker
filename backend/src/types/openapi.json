@@ -7,11 +7,838 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3000/api",
-      "description": "Local development server"
+      "url": "/api",
+      "description": "Same-origin API"
+    },
+    {
+      "url": "http://localhost:4242/api",
+      "description": "Local development API"
     }
   ],
   "paths": {
+    "/auth/reauthenticate": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Confirm a sensitive action",
+        "description": "Requires a session, matching Origin and CSRF header. An enrolled second factor requires fresh MFA. Confirmation is single-use, action-bound, and valid for five minutes.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password",
+                  "action"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "action": {
+                    "enum": [
+                      "clear_concerts",
+                      "replace_backup"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Action confirmed with a rotated session and CSRF token"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid session or credentials"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or MFA_REQUIRED challenge"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        }
+      }
+    },
+    "/auth/account/recovery-codes": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Replace the recovery codes for a signed-in account",
+        "description": "Requires a valid session, an existing passkey, and the current password. The new codes are only returned once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New recovery codes"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid session or credentials"
+          },
+          "403": {
+            "description": "Unexpected origin"
+          },
+          "409": {
+            "description": "No passkey configured"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/mfa/recover": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Start passkey replacement with a one-time recovery code",
+        "description": "Requires a live password-verified authentication challenge. Returns WebAuthn registration options for the replacement passkey without starting a session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "code"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replacement passkey challenge"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid or expired challenge or code"
+          },
+          "403": {
+            "description": "Unexpected origin"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/admin/accounts": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "get": {
+        "summary": "List user accounts as an administrator",
+        "responses": {
+          "200": {
+            "description": "Usernames, roles and account status"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Admin role required"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "description": "Requires an administrator account."
+      },
+      "post": {
+        "summary": "Create an account and issue a one-time setup link",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "loginName",
+                  "role"
+                ],
+                "properties": {
+                  "loginName": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "user",
+                      "admin"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pending account and setup link"
+          },
+          "400": {
+            "description": "Invalid account"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Unexpected origin or missing admin role"
+          },
+          "409": {
+            "description": "Username already taken"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Requires an administrator account."
+      }
+    },
+    "/auth/admin/accounts/{id}": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "summary": "Change the role or enabled status of an account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "role"
+                    ],
+                    "properties": {
+                      "role": {
+                        "enum": [
+                          "user",
+                          "admin"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account updated"
+          },
+          "400": {
+            "description": "Invalid account change"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Unexpected origin or missing admin role"
+          },
+          "404": {
+            "description": "Account not found"
+          },
+          "409": {
+            "description": "The last active admin must remain active"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Requires an administrator account."
+      }
+    },
+    "/auth/admin/accounts/{id}/link": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "summary": "Issue a replacement setup link or a password reset link",
+        "responses": {
+          "201": {
+            "description": "One-time link"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Unexpected origin or missing admin role"
+          },
+          "404": {
+            "description": "Account not found"
+          },
+          "409": {
+            "description": "Account disabled"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Requires an administrator account."
+      }
+    },
+    "/auth/account/redeem-link": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Set a password using a one-time setup or reset token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "password"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 15
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password set"
+          },
+          "400": {
+            "description": "Invalid request or link"
+          },
+          "403": {
+            "description": "Unexpected origin"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/account/password": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Change the signed-in account password",
+        "description": "Requires an active session and the configured client origin. Success revokes all sessions.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 15
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid session or credentials"
+          },
+          "403": {
+            "description": "Unexpected client origin"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/account/passkey": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Start passkey enrollment for the signed-in account",
+        "description": "Requires an active session, the current password and the configured client origin. The returned challenge is bound to the session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Passkey enrollment challenge"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid session or credentials"
+          },
+          "403": {
+            "description": "Unexpected client origin"
+          },
+          "409": {
+            "description": "Passkey already registered"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/login": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Start a user session",
+        "description": "Requires the configured Origin. Successful login sets an HttpOnly cookie. Accounts pending password change and accounts requiring MFA receive a 403 with a reason code instead.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "loginName",
+                  "password"
+                ],
+                "properties": {
+                  "loginName": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session established and account returned"
+          },
+          "400": {
+            "description": "Invalid login request"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "Origin rejected, initial password change required, or MFA required"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/me": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "get": {
+        "summary": "Get the current account",
+        "responses": {
+          "200": {
+            "description": "Account for the current session"
+          },
+          "401": {
+            "description": "No valid session"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Revoke the current session and clear its cookie",
+        "responses": {
+          "204": {
+            "description": "No active session remains for the presented cookie"
+          },
+          "403": {
+            "description": "Unexpected client origin"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          },
+          "401": {
+            "description": "A valid session is required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/mfa/verify": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Complete WebAuthn enrollment or verification",
+        "description": "Submit the one-time token returned by login or passkey setup and the browser's WebAuthn response. A successful response sets the session cookie.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "response"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "response": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "WebAuthn verified and admin session established"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid or expired challenge or authenticator response"
+          },
+          "403": {
+            "description": "Unexpected client origin"
+          },
+          "503": {
+            "description": "Authentication temporarily unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/initial-password": {
+      "servers": [
+        {
+          "url": "/api"
+        }
+      ],
+      "post": {
+        "summary": "Replace the initial password",
+        "description": "Replaces the password of an active account marked for a mandatory change and revokes its sessions. Requests must come from the configured client origin. Success does not create a session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "loginName",
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "loginName": {
+                    "type": "string"
+                  },
+                  "currentPassword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 15,
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Initial password changed"
+          },
+          "400": {
+            "description": "Invalid password change request"
+          },
+          "401": {
+            "description": "Invalid credentials or no pending initial password change"
+          },
+          "403": {
+            "description": "Unexpected client origin"
+          },
+          "413": {
+            "description": "Request body too large"
+          },
+          "415": {
+            "description": "Request body must be JSON"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Password change temporarily unavailable"
+          }
+        },
+        "security": []
+      }
+    },
     "/concertBands": {
       "get": {
         "summary": "Get all Concert-Bands",
@@ -39,6 +866,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -85,8 +915,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/concertBands/{id}": {
@@ -134,6 +980,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -149,6 +998,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Band"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -201,8 +1058,49 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
+      },
+      "delete": {
+        "summary": "Delete an owned band",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token"
+          },
+          "404": {
+            "description": "Owned record not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/concertEvents": {
@@ -232,6 +1130,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -278,8 +1179,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/concertEvents/withBands": {
@@ -326,10 +1243,25 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
-      }
-      ,
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
       "delete": {
         "summary": "Delete a Concert-Band by ID",
         "description": "Delete a single Concert-Band by its ID.",
@@ -342,6 +1274,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Band"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -374,6 +1314,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -391,6 +1337,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Event"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -443,6 +1397,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -492,6 +1452,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -507,6 +1470,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Event"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -559,6 +1530,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       },
@@ -574,6 +1551,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Event"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -606,6 +1591,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -637,6 +1628,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -683,8 +1677,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/concertParticipants/{id}": {
@@ -732,6 +1742,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -747,6 +1760,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Participant"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -799,6 +1820,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -830,6 +1857,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -876,8 +1906,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/concertVenues/{id}": {
@@ -925,12 +1971,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
       "put": {
         "summary": "Update a Concert-Venue by ID",
-        "description": "Update a single Concert-Venue by their ID.",
+        "description": "Update a single Concert-Venue by their ID. Requires an administrator account.",
         "parameters": [
           {
             "in": "path",
@@ -940,6 +1989,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Venue"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -992,12 +2049,18 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       },
       "delete": {
         "summary": "Delete a Concert-Venue by ID",
-        "description": "Delete a single Concert-Venue by its ID.",
+        "description": "Delete a single Concert-Venue by its ID. Requires an administrator account.",
         "parameters": [
           {
             "in": "path",
@@ -1007,6 +2070,14 @@
               "type": "integer"
             },
             "description": "The ID of the Concert-Venue"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1049,6 +2120,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -1080,6 +2157,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -1126,8 +2206,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/eventBands/{id}": {
@@ -1175,6 +2271,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -1190,6 +2289,14 @@
               "type": "integer"
             },
             "description": "The ID of the Event-Band"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1242,6 +2349,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
@@ -1273,6 +2386,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -1319,8 +2435,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/eventParticipants/{id}": {
@@ -1368,6 +2500,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       },
@@ -1383,6 +2518,14 @@
               "type": "integer"
             },
             "description": "The ID of the Event-Participant"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1435,11 +2578,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
           }
         }
       }
-    }
-,
+    },
     "/bandSummaries": {
       "get": {
         "summary": "Get band summaries",
@@ -1467,6 +2615,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       }
@@ -1498,14 +2649,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
           }
         }
       }
     },
     "/admin/clearAll": {
       "delete": {
-        "summary": "Delete all data",
-        "description": "Deletes all data from Concert-related tables.",
+        "summary": "Delete your concert data",
+        "description": "Deletes only the current account’s concert data. Requires the session CSRF token and a fresh clear_concerts confirmation.",
         "responses": {
           "200": {
             "description": "Response that all data was deleted",
@@ -1526,6 +2680,432 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/account/totp": {
+      "post": {
+        "summary": "Start authenticator setup",
+        "description": "Requires current password and a session that was not authenticated by a trusted browser alone.",
+        "responses": {
+          "200": {
+            "description": "Pending setup key and QR image"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid session or credentials"
+          },
+          "403": {
+            "description": "Fresh MFA required"
+          },
+          "409": {
+            "description": "Already enabled"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/account/totp/confirm": {
+      "post": {
+        "summary": "Enable authenticator codes",
+        "description": "Confirms setup and rotates the current session.",
+        "responses": {
+          "204": {
+            "description": "Authenticator enabled"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid or expired setup or code"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/auth/mfa/totp": {
+      "post": {
+        "summary": "Verify authenticator code",
+        "description": "Requires the password-backed challenge. Action confirmations also require the original session and CSRF header. Browser trust is available only at login.",
+        "responses": {
+          "200": {
+            "description": "Rotated session and optional 30-day trusted browser cookie"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Invalid, expired or reused code or challenge"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "trustDevice": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "token",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/account/trusted-devices/revoke": {
+      "post": {
+        "summary": "Revoke trusted browsers",
+        "description": "Revokes trust and sessions created using that trust.",
+        "responses": {
+          "200": {
+            "description": "Revoked, with requiresLogin indicating whether to return to sign-in"
+          },
+          "401": {
+            "description": "A valid session is required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token, or insufficient permissions"
+          },
+          "503": {
+            "description": "Authentication service unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/backup": {
+      "get": {
+        "summary": "Export concert data",
+        "description": "Available to regular and admin accounts. Exports only the signed-in account’s concert data and referenced shared venues.",
+        "responses": {
+          "200": {
+            "description": "ConcertTracker JSON backup"
+          },
+          "401": {
+            "description": "A valid session is required"
+          }
+        }
+      },
+      "post": {
+        "summary": "Import concert data",
+        "description": "Imports only into the signed-in account. Replace mode requires a single-use confirmation for replace_backup.",
+        "responses": {
+          "200": {
+            "description": "Imported"
+          },
+          "400": {
+            "description": "Invalid backup"
+          },
+          "403": {
+            "description": "Confirmation required"
+          },
+          "409": {
+            "description": "Ambiguous venue match"
+          },
+          "413": {
+            "description": "Backup request exceeds 100 MB"
+          },
+          "401": {
+            "description": "A valid session is required"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "append",
+                      "replace"
+                    ]
+                  },
+                  "backup": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "backup"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/concertEvents/{id}/details": {
+      "get": {
+        "summary": "Read concert details for the signed-in account",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          },
+          "404": {
+            "description": "Owned concert not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/eventBandsByEventId/{id}": {
+      "get": {
+        "summary": "List owned band links for a concert",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/eventBandsByEventId/{id}/details": {
+      "get": {
+        "summary": "List owned band details for a concert",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/eventParticipants/byEvent/{eventId}/participant/{participantId}": {
+      "delete": {
+        "summary": "Remove a participant from an owned concert",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          },
+          "403": {
+            "description": "Invalid Origin or CSRF token"
+          },
+          "404": {
+            "description": "Owned record not found"
+          }
+        },
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/statsOverview": {
+      "get": {
+        "summary": "Read statistics for the signed-in account",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
+          }
+        }
+      }
+    },
+    "/concertOverview": {
+      "get": {
+        "summary": "Read the signed-in account’s concert overview",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Valid session required"
           }
         }
       }
@@ -1545,7 +3125,10 @@
             "description": "The ID of the newly created Concert-Venue"
           }
         },
-        "required": ["message", "venueId"]
+        "required": [
+          "message",
+          "venueId"
+        ]
       },
       "Ok": {
         "type": "object",
@@ -1555,7 +3138,9 @@
             "description": "A message"
           }
         },
-        "required": ["message"]
+        "required": [
+          "message"
+        ]
       },
       "Error": {
         "type": "object",
@@ -1565,10 +3150,23 @@
             "description": "A message describing the error"
           }
         },
-        "required": ["message"]
+        "required": [
+          "message"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-ct_session",
+        "description": "Production session cookie. Local development uses ct_session."
       }
     }
-  }
+  },
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ]
 }
-
-

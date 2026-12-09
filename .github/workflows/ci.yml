@@ -15,6 +15,7 @@ jobs:
       DB_USER: concerttracker
       DB_PASSWORD: ci-test-password
       BACKEND_HOST: 127.0.0.1
+      CLIENT_ORIGIN: http://localhost:5173
     services:
       mariadb:
         image: mariadb:10.11
@@ -57,26 +58,111 @@ jobs:
           npm ci
           npm run build
 
-      - name: Import database schema and seed test record
+      - name: Import base schema and bootstrap admin
         env:
           MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
         run: |
           {
             cat backend/database/concert_tracker.sql
-            echo "INSERT INTO ConcertVenues (id, name) VALUES (1, 'CI smoke-test venue');"
-          } | docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" \
-            mariadb --user="$DB_USER" "$DB_NAME"
+            cat backend/database/migrations/001_accounts.sql
+          } | docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" mariadb --user="$DB_USER" "$DB_NAME"
+          BOOTSTRAP_ADMIN_LOGIN=admin BOOTSTRAP_ADMIN_PASSWORD=ci-initial-password-123 npm --prefix backend run bootstrap:admin
+
+      - name: Verify upgrade of existing concert data
+        env:
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          cli() {
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" "$@"
+          }
+          {
+            cat backend/database/migrations/{004_admin_webauthn,005_session_role,006_passkey_setup_session,007_account_administration,008_passkey_recovery,009_sensitive_confirmation,010_auth_cleanup_indexes,011_shared_auth_limits,012_totp_and_trusted_devices}.sql
+            cat <<'SQL'
+          INSERT INTO Users (login_name, password_hash, role, status)
+              VALUES ('legacy_fixture', 'disabled-for-testing', 'user', 'active');
+          INSERT INTO ConcertVenues (id, name) VALUES (10, 'Legacy venue'), (1, 'CI smoke-test venue');
+          INSERT INTO ConcertBands (id, name) VALUES (10, 'Legacy band');
+          INSERT INTO ConcertEvents (id, name, datetime, venue_id) VALUES (10, 'Legacy concert', '2020-01-01', 10);
+          INSERT INTO EventBands (id, event_id, band_id, mainAct, runningOrder) VALUES (10, 10, 10, 1, 1);
+          SQL
+          } | cli
+          migration=backend/database/migrations/002_concert_ownership.sql
+          if cli < "$migration" > "$RUNNER_TEMP/ct-migration-preflight.log" 2>&1; then
+            echo "Ownership migration unexpectedly accepted a missing target account" >&2
+            exit 1
+          fi
+          grep -F 'Set @concert_owner_login to an active account' "$RUNNER_TEMP/ct-migration-preflight.log"
+          test "$(cli -Nse 'SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "ConcertEvents" AND COLUMN_NAME = "user_id"')" = 0
+          {
+            echo "SET @concert_owner_login = 'legacy_fixture';"
+            cat "$migration"
+          } | cli
 
       - name: Check that the API reads from MariaDB
         working-directory: backend
         run: |
+          BOOTSTRAP_ADMIN_LOGIN=admin BOOTSTRAP_ADMIN_PASSWORD=ci-initial-password-123 npm run bootstrap:admin
           node dist/index.js > "$RUNNER_TEMP/concerttracker-backend.log" 2>&1 &
           backend_pid=$!
           trap 'kill "$backend_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/concerttracker-backend.log"' EXIT
 
           curl --fail --silent --show-error --retry 20 --retry-connrefused \
             --retry-delay 1 --max-time 5 http://127.0.0.1:4242/docs/ >/dev/null
+          test "$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+            http://127.0.0.1:4242/api/concertVenues/1)" = 401
+          curl --fail --silent --show-error --max-time 10 -H "Origin: $CLIENT_ORIGIN" -H 'Content-Type: application/json' \
+            --data '{"loginName":"admin","currentPassword":"ci-initial-password-123","newPassword":"ci-replacement-password-456"}' \
+            http://127.0.0.1:4242/api/auth/initial-password
+          curl --fail --silent --show-error --max-time 10 -H "Origin: $CLIENT_ORIGIN" -H 'Content-Type: application/json' \
+            --data '{"loginName":"admin","password":"ci-replacement-password-456"}' \
+            --cookie-jar "$RUNNER_TEMP/concerttracker-cookie" http://127.0.0.1:4242/api/auth/login >/dev/null
           curl --fail --silent --show-error --max-time 10 \
+            --cookie "$RUNNER_TEMP/concerttracker-cookie" \
             http://127.0.0.1:4242/api/concertVenues/1 > "$RUNNER_TEMP/concerttracker-venue.json"
           node -e 'const venue = require(process.argv[1]); require("node:assert/strict").equal(venue.name, "CI smoke-test venue")' \
             "$RUNNER_TEMP/concerttracker-venue.json"
+          csrf_from_headers() {
+            awk 'tolower($1) == "x-csrf-token:" {sub(/\r$/, "", $2); print $2}' "$RUNNER_TEMP/concerttracker-headers"
+          }
+          curl --fail --silent --show-error --max-time 10 --cookie "$RUNNER_TEMP/concerttracker-cookie" \
+            --dump-header "$RUNNER_TEMP/concerttracker-headers" http://127.0.0.1:4242/api/auth/me >/dev/null
+          csrf="$(csrf_from_headers)"
+          test -n "$csrf"
+          delete_status() {
+            curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' \
+              --cookie "$RUNNER_TEMP/concerttracker-cookie" -H "Origin: $CLIENT_ORIGIN" \
+              "$@" --request DELETE http://127.0.0.1:4242/api/admin/clearAll
+          }
+          test "$(delete_status)" = 403
+          test "$(delete_status -H "X-CSRF-Token: $csrf")" = 403
+          curl --fail --silent --show-error --max-time 10 \
+            --cookie "$RUNNER_TEMP/concerttracker-cookie" --cookie-jar "$RUNNER_TEMP/concerttracker-cookie" \
+            --dump-header "$RUNNER_TEMP/concerttracker-headers" -H "Origin: $CLIENT_ORIGIN" -H "X-CSRF-Token: $csrf" \
+            -H 'Content-Type: application/json' --data '{"password":"ci-replacement-password-456","action":"clear_concerts"}' \
+            http://127.0.0.1:4242/api/auth/reauthenticate
+          confirmed_csrf="$(csrf_from_headers)"
+          test -n "$confirmed_csrf"
+          test "$csrf" != "$confirmed_csrf"
+          test "$(delete_status -H "X-CSRF-Token: $confirmed_csrf")" = 200
+          test "$(delete_status -H "X-CSRF-Token: $confirmed_csrf")" = 403
+
+      - name: Verify tenant isolation and session revocation
+        working-directory: backend
+        run: node test/account-isolation.cjs
+
+      - name: Restore test backup and invalidate restored authentication state
+        env:
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          cli() {
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" "$@"
+          }
+          mkdir -p "$RUNNER_TEMP/ct-restore"
+          docker exec -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" mariadb-dump \
+            -u "$DB_USER" --single-transaction "$DB_NAME" > "$RUNNER_TEMP/ct-restore/release.sql"
+          cli < "$RUNNER_TEMP/ct-restore/release.sql"
+          test "$(cli -Nse 'SELECT (SELECT COUNT(*) FROM UserSessions) > 0 AND (SELECT COUNT(*) FROM TrustedDevices) > 0 AND (SELECT COUNT(*) FROM AccountActionTokens) > 0 AND (SELECT COUNT(*) FROM AdminMfaChallenges) > 0 AND (SELECT COUNT(*) FROM PasskeyRecoveryCodes) > 0')" = 1
+          cli < backend/database/invalidate-restored-auth.sql
+          test "$(cli -Nse 'SELECT (SELECT COUNT(*) FROM UserSessions) + (SELECT COUNT(*) FROM TrustedDevices) + (SELECT COUNT(*) FROM AdminMfaChallenges) + (SELECT COUNT(*) FROM AccountActionTokens) + (SELECT COUNT(*) FROM PasskeyRecoveryCodes)')" = 0
+          test "$(cli -Nse 'SELECT COUNT(*) FROM ConcertEvents e JOIN Users u ON u.id = e.user_id JOIN ConcertVenues v ON v.id = e.venue_id JOIN EventBands l ON l.event_id = e.id AND l.user_id = e.user_id JOIN ConcertBands b ON b.id = l.band_id AND b.user_id = l.user_id WHERE e.id = 10 AND u.login_name = "legacy_fixture" AND v.id = 10 AND b.id = 10')" = 1
+          rm "$RUNNER_TEMP/ct-restore/release.sql"

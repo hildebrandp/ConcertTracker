@@ -1,7 +1,7 @@
 import path from 'path';
 import { Request, Response } from 'express';
 
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
 import { sendReadError } from '../utils/sendReadError';
 import JSONSchemaValidator from '../utils/JSONSchemaValidator';
 
@@ -14,8 +14,8 @@ const validator = new JSONSchemaValidator();
 export const get_AllConcertParticipants = async (req: Request, res: Response) => {
     let connection;
     try {
-        connection = await getConnection();
-        const rows = await connection.query(`SELECT * FROM ${table_name}`);
+        connection = await getConcertConnection(res);
+        const rows = await connection.query(`SELECT * FROM ${table_name} WHERE user_id = @concert_owner`);
         res.json(rows);
     } catch (error) {
         sendReadError(res, error, 'Error fetching Concert-Participants', Boolean(connection));
@@ -34,8 +34,8 @@ export const get_ConcertParticipant_ById = async (req: Request, res: Response) =
     }
 
     try {
-        connection = await getConnection();
-        const query = `SELECT * FROM ${table_name} WHERE id = ?`;
+        connection = await getConcertConnection(res);
+        const query = `SELECT * FROM ${table_name} WHERE user_id = @concert_owner AND id = ?`;
         const rows = await connection.query(query, [id]); // Use parameterized query to prevent SQL injection
 
         if (rows.length === 0) {
@@ -44,7 +44,7 @@ export const get_ConcertParticipant_ById = async (req: Request, res: Response) =
 
         res.json(rows[0]); // Send the first result
     } catch (error) {
-        console.error('Error fetching Concert-Participants:', error);
+        console.error('Error fetching Concert-Participants.');
         res.status(500).send('Error fetching Concert-Participants');
     } finally {
         if (connection) connection.end();
@@ -69,10 +69,10 @@ export const create_ConcertParticipant = async (req: Request, res: Response) => 
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Insert the new venue into the database
-        const query = `INSERT INTO ${table_name} (name, notes) VALUES (?, ?)`;
+        const query = `INSERT INTO ${table_name} (user_id, name, notes) VALUES (@concert_owner, ?, ?)`;
 
         const result = await connection.query(query, [name, notes]);
 
@@ -88,7 +88,7 @@ export const create_ConcertParticipant = async (req: Request, res: Response) => 
             res.status(400).json({ message: 'Failed to create Concert-Participant in database' });
         }
     } catch (error) {
-        console.error('Error creating Concert-Participant:', error);
+        console.error('Error creating Concert-Participant.');
         res.status(500).json({ message: 'Error creating Concert-Participant' });
     } finally {
         if (connection) connection.end();
@@ -110,11 +110,11 @@ export const update_ConcertParticipant_ById = async (req: Request, res: Response
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Check if the concert venue exists
         const [existingVenue] = await connection.query(
-            `SELECT * FROM ${table_name} WHERE id = ?`,
+            `SELECT * FROM ${table_name} WHERE user_id = @concert_owner AND id = ?`,
             [id]
         );
 
@@ -128,7 +128,7 @@ export const update_ConcertParticipant_ById = async (req: Request, res: Response
             notes = null
         } = participantData;
 
-        const query = `UPDATE ${table_name} SET name = ?, notes = ?  WHERE id = ?`;
+        const query = `UPDATE ${table_name} SET name = ?, notes = ?  WHERE user_id = @concert_owner AND id = ?`;
 
         const result = await connection.query(query, [name, notes, id]);
 
@@ -138,7 +138,7 @@ export const update_ConcertParticipant_ById = async (req: Request, res: Response
             res.status(400).json({ message: 'Failed to update Concert-Participant' });
         }
     } catch (error) {
-        console.error('Error updating Concert-Participant:', error);
+        console.error('Error updating Concert-Participant.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();

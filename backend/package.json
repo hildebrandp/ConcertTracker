@@ -1,9 +1,11 @@
 {
   "name": "concerttracker_backend",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Track visited concerts",
   "main": "dist/index.js",
   "scripts": {
+    "bootstrap:admin": "node dist/scripts/bootstrapAdmin.js",
+    "recover:admin": "node dist/scripts/recoverAdmin.js",
     "tsc": "tsc",
     "test": "jest --verbose",
     "dev": "nodemon --watch src --watch tsconfig.json --ext ts,json --exec \"tsc && node dist/index.js\"",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@redocly/cli": "^2.89.0",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
     "@types/swagger-ui-express": "^4.1.8",
     "json-schema-to-typescript": "^16.0.0",
     "nodemon": "^3.1.14",
@@ -31,11 +34,15 @@
     "typescript": "~5.9.3"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^13.3.3",
     "@types/express": "^5.0.6",
     "ajv": "^8.20.0",
+    "argon2": "^0.45.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "mariadb": "^3.5.5",
+    "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.9.1"
   }

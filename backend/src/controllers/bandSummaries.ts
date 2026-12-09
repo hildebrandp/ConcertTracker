@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
 
 const table_name_ConcertBands = 'ConcertBands';
 const table_name_ConcertEvents = 'ConcertEvents';
@@ -12,7 +12,7 @@ export const get_BandSummaries = async (_req: Request, res: Response) => {
 
     let connection;
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         const query = `
             SELECT
@@ -24,23 +24,24 @@ export const get_BandSummaries = async (_req: Request, res: Response) => {
                 (
                     SELECT e2.name
                     FROM ${table_name_EventBands} eb2
-                    JOIN ${table_name_ConcertEvents} e2 ON e2.id = eb2.event_id
-                    WHERE eb2.band_id = b.id
+                    JOIN ${table_name_ConcertEvents} e2 ON e2.id = eb2.event_id AND e2.user_id = eb2.user_id
+                    WHERE eb2.band_id = b.id AND eb2.user_id = b.user_id
                     ORDER BY e2.datetime DESC
                     LIMIT 1
                 ) AS last_event_name,
                 (
                     SELECT v.name
                     FROM ${table_name_EventBands} eb2
-                    JOIN ${table_name_ConcertEvents} e2 ON e2.id = eb2.event_id
+                    JOIN ${table_name_ConcertEvents} e2 ON e2.id = eb2.event_id AND e2.user_id = eb2.user_id
                     JOIN ${table_name_ConcertVenues} v ON v.id = e2.venue_id
-                    WHERE eb2.band_id = b.id
+                    WHERE eb2.band_id = b.id AND eb2.user_id = b.user_id
                     ORDER BY e2.datetime DESC
                     LIMIT 1
                 ) AS last_venue_name
             FROM ${table_name_ConcertBands} b
-            JOIN ${table_name_EventBands} eb ON eb.band_id = b.id
-            JOIN ${table_name_ConcertEvents} e ON e.id = eb.event_id
+            JOIN ${table_name_EventBands} eb ON eb.band_id = b.id AND eb.user_id = b.user_id
+            JOIN ${table_name_ConcertEvents} e ON e.id = eb.event_id AND e.user_id = eb.user_id
+            WHERE b.user_id = @concert_owner
             GROUP BY b.id, b.name, b.rating
             ORDER BY last_seen_date DESC, band_name ASC
         `;
@@ -57,7 +58,7 @@ export const get_BandSummaries = async (_req: Request, res: Response) => {
         console.debug(`-> Return elements [ ${rows.length} ]`);
         res.json(serializedRows);
     } catch (error) {
-        console.error('Error fetching Band summaries:', error);
+        console.error('Error fetching Band summaries.');
         res.status(500).send('Error fetching Band summaries');
     } finally {
         if (connection) connection.end();

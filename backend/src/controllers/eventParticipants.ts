@@ -1,7 +1,7 @@
 import path from 'path';
 import { Request, Response } from 'express';
 
-import { getConnection } from '../config/db';
+import { getConcertConnection, isMissingConcertReference } from '../auth/concertAccess';
 import JSONSchemaValidator from '../utils/JSONSchemaValidator';
 
 
@@ -13,11 +13,11 @@ const validator = new JSONSchemaValidator();
 export const get_AllEventParticipants = async (req: Request, res: Response) => {
     let connection;
     try {
-        connection = await getConnection();
-        const rows = await connection.query(`SELECT * FROM ${table_name}`);
+        connection = await getConcertConnection(res);
+        const rows = await connection.query(`SELECT * FROM ${table_name} WHERE user_id = @concert_owner`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching Event-Participants:', error);
+        console.error('Error fetching Event-Participants.');
         res.status(500).send('Error fetching Event-Participants');
     } finally {
         if (connection) connection.end();
@@ -34,8 +34,8 @@ export const get_EventParticipant_ById = async (req: Request, res: Response) => 
     }
 
     try {
-        connection = await getConnection();
-        const query = `SELECT * FROM ${table_name} WHERE id = ?`;
+        connection = await getConcertConnection(res);
+        const query = `SELECT * FROM ${table_name} WHERE user_id = @concert_owner AND id = ?`;
         const rows = await connection.query(query, [id]); // Use parameterized query to prevent SQL injection
 
         if (rows.length === 0) {
@@ -44,7 +44,7 @@ export const get_EventParticipant_ById = async (req: Request, res: Response) => 
 
         res.json(rows[0]); // Send the first result
     } catch (error) {
-        console.error('Error fetching Event-Participants:', error);
+        console.error('Error fetching Event-Participants.');
         res.status(500).send('Error fetching Event-Participants');
     } finally {
         if (connection) connection.end();
@@ -69,10 +69,10 @@ export const create_EventParticipant = async (req: Request, res: Response) => {
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Insert the new venue into the database
-        const query = `INSERT INTO ${table_name} (participant_id, event_id) VALUES (?, ?)`;
+        const query = `INSERT INTO ${table_name} (user_id, participant_id, event_id) VALUES (@concert_owner, ?, ?)`;
 
         const result = await connection.query(query, [participant_id, event_id]);
 
@@ -88,7 +88,11 @@ export const create_EventParticipant = async (req: Request, res: Response) => {
             res.status(400).json({ message: 'Failed to create Event-Participant in database' });
         }
     } catch (error) {
-        console.error('Error creating Event-Participant:', error);
+        if (isMissingConcertReference(error)) {
+            res.status(404).json({ message: 'A referenced record is not available.' });
+            return;
+        }
+        console.error('Error creating Event-Participant.');
         res.status(500).json({ message: 'Error creating Event-Participant' });
     } finally {
         if (connection) connection.end();
@@ -110,11 +114,11 @@ export const update_EventParticipant_ById = async (req: Request, res: Response) 
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
 
         // Check if the concert venue exists
         const [existingVenue] = await connection.query(
-            `SELECT * FROM ${table_name} WHERE id = ?`,
+            `SELECT * FROM ${table_name} WHERE user_id = @concert_owner AND id = ?`,
             [id]
         );
 
@@ -128,7 +132,7 @@ export const update_EventParticipant_ById = async (req: Request, res: Response) 
             event_id
         } = participantData;
 
-        const query = `UPDATE ${table_name} SET participant_id = ?, event_id = ? WHERE id = ?`;
+        const query = `UPDATE ${table_name} SET participant_id = ?, event_id = ? WHERE user_id = @concert_owner AND id = ?`;
 
         const result = await connection.query(query, [participant_id, event_id, id]);
 
@@ -138,7 +142,11 @@ export const update_EventParticipant_ById = async (req: Request, res: Response) 
             res.status(400).json({ message: 'Failed to update Event-Participant' });
         }
     } catch (error) {
-        console.error('Error updating Event-Participant:', error);
+        if (isMissingConcertReference(error)) {
+            res.status(404).json({ message: 'A referenced record is not available.' });
+            return;
+        }
+        console.error('Error updating Event-Participant.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();
@@ -158,8 +166,8 @@ export const delete_EventParticipant_ByEventAndParticipant = async (
     }
 
     try {
-        connection = await getConnection();
-        const query = `DELETE FROM ${table_name} WHERE event_id = ? AND participant_id = ?`;
+        connection = await getConcertConnection(res);
+        const query = `DELETE FROM ${table_name} WHERE user_id = @concert_owner AND event_id = ? AND participant_id = ?`;
         const result = await connection.query(query, [eventId, participantId]);
 
         if (result.affectedRows === 0) {
@@ -169,7 +177,7 @@ export const delete_EventParticipant_ByEventAndParticipant = async (
 
         res.status(200).json({ message: 'Event-Participant deleted successfully' });
     } catch (error) {
-        console.error('Error deleting Event-Participant:', error);
+        console.error('Error deleting Event-Participant.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();

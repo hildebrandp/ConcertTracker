@@ -1,0 +1,79 @@
+name: concerttracker-server
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-concert_tracker}
+      MARIADB_USER: ${MARIADB_USER:-concerttracker}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in the server environment}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in the server environment}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./limit-db-runtime.sh:/docker-entrypoint-initdb.d/099_limit_runtime.sh:ro
+      - ../../backend/database/concert_tracker.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ../../backend/database/migrations/001_accounts.sql:/docker-entrypoint-initdb.d/002_accounts.sql:ro
+      - ../../backend/database/migrations/004_admin_webauthn.sql:/docker-entrypoint-initdb.d/003_admin_webauthn.sql:ro
+      - ../../backend/database/migrations/005_session_role.sql:/docker-entrypoint-initdb.d/004_session_role.sql:ro
+      - ../../backend/database/migrations/006_passkey_setup_session.sql:/docker-entrypoint-initdb.d/005_passkey_setup_session.sql:ro
+      - ../../backend/database/migrations/007_account_administration.sql:/docker-entrypoint-initdb.d/006_account_administration.sql:ro
+      - ../../backend/database/migrations/002_concert_ownership.sql:/docker-entrypoint-initdb.d/007_concert_ownership.sql:ro
+      - ../../backend/database/migrations/008_passkey_recovery.sql:/docker-entrypoint-initdb.d/008_passkey_recovery.sql:ro
+      - ../../backend/database/migrations/009_sensitive_confirmation.sql:/docker-entrypoint-initdb.d/009_sensitive_confirmation.sql:ro
+      - ../../backend/database/migrations/010_auth_cleanup_indexes.sql:/docker-entrypoint-initdb.d/010_auth_cleanup_indexes.sql:ro
+      - ../../backend/database/migrations/011_shared_auth_limits.sql:/docker-entrypoint-initdb.d/011_shared_auth_limits.sql:ro
+      - ../../backend/database/migrations/012_totp_and_trusted_devices.sql:/docker-entrypoint-initdb.d/012_totp_and_trusted_devices.sql:ro
+
+  backend:
+    build: ../../backend
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      DB_HOST: db
+      DB_NAME: ${MARIADB_DATABASE:-concert_tracker}
+      DB_USER: ${MARIADB_USER:-concerttracker}
+      DB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in the server environment}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
+      TRUSTED_PROXY_ADDRESSES: ${TRUSTED_PROXY_ADDRESSES:-}
+      PASSWORD_BLOCKLIST_SHA256: ${PASSWORD_BLOCKLIST_SHA256:-}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:1337}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ../../frontend
+    restart: unless-stopped
+    environment:
+      TRUSTED_EDGE_PROXY_CIDR: ${TRUSTED_EDGE_PROXY_CIDR:-192.0.2.255/32}
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${CONCERTTRACKER_PORT:-1337}:80"
+
+  admin-bootstrap:
+    profiles:
+      - setup
+    build: ../../backend
+    command: ["npm", "run", "bootstrap:admin"]
+    environment:
+      DB_HOST: db
+      DB_NAME: ${MARIADB_DATABASE:-concert_tracker}
+      DB_USER: ${MARIADB_USER:-concerttracker}
+      DB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in the server environment}
+      BOOTSTRAP_ADMIN_LOGIN: ${BOOTSTRAP_ADMIN_LOGIN:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:

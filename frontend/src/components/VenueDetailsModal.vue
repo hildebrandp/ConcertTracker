@@ -26,7 +26,7 @@
           {{ error }}
         </div>
 
-        <div class="modal-footer">
+        <div v-if="canEdit" class="modal-footer">
           <button
             v-if="!isEditing"
             type="button"
@@ -70,6 +70,7 @@ const props = defineProps<{
   venue: ConcertVenueDetailsDto | null;
   error: string | null;
   saving: boolean;
+  canEdit: boolean;
 }>();
 
 const emit = defineEmits<{

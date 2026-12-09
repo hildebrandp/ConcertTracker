@@ -45,5 +45,6 @@ Bei einer öffentlich erreichbaren Installation hat dieser Punkt Vorrang.
 
 ## Später
 
+- [ ] Konzerte aus Kalenderdateien im iCalendar-Format (`.ics`) importieren können.
 - [ ] Eine eigene Statistikseite ergänzen.
 - [ ] Einen Jahresrückblick mit den meistgesehenen Bands, häufigsten Veranstaltungsorten, Konzerten pro Monat und jährlichen Ticketausgaben ergänzen.

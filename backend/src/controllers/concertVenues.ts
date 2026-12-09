@@ -58,7 +58,7 @@ export const get_AllConcertVenues = async (req: Request, res: Response) => {
         const rows = await connection.query(`SELECT * FROM ${table_name_ConcertVenues}`);
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching venues:', error);
+        console.error('Error fetching venues.');
         res.status(500).send('Error fetching venues');
     } finally {
         if (connection) connection.end();
@@ -86,7 +86,7 @@ export const get_ConcertVenue_ById = async (req: Request, res: Response) => {
 
         res.json(rows[0]); // Send the first result
     } catch (error) {
-        console.error('Error fetching venue:', error);
+        console.error('Error fetching venue.');
         res.status(500).send('Error fetching venue');
     } finally {
         if (connection) connection.end();
@@ -129,7 +129,7 @@ export const create_ConcertVenue = async (req: Request, res: Response) => {
             res.status(400).json({ message: 'Failed to create Concert-Venue in database' });
         }
     } catch (error) {
-        console.error('Error creating Concert-Venue:', error);
+        console.error('Error creating Concert-Venue.');
         res.status(500).json({ message: 'Error creating Concert-Venue' });
     } finally {
         if (connection) connection.end();
@@ -179,7 +179,7 @@ export const update_ConcertVenue_ById = async (req: Request, res: Response) => {
             res.status(400).json({ message: 'Failed to update Concert-Venue' });
         }
     } catch (error) {
-        console.error('Error updating Concert-Venue:', error);
+        console.error('Error updating Concert-Venue.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();
@@ -231,10 +231,10 @@ export const delete_ConcertVenue_ById = async (req: Request, res: Response) => {
             try {
                 await connection.rollback();
             } catch (rollbackError) {
-                console.error('Rollback failed:', rollbackError);
+                console.error('Rollback failed.');
             }
         }
-        console.error('Error deleting Concert-Venue:', error);
+        console.error('Error deleting Concert-Venue.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();

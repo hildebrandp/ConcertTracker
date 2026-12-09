@@ -1,0 +1,3 @@
+/.env.server
+/secrets/admin_password
+/.env.production

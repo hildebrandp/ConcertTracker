@@ -104,9 +104,89 @@ SQL
     touch "$state_dir/schema-ready"
 fi
 
+# Only seed the local, socket-only development database.
+account_tables="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
+    --execute="SELECT COUNT(*) FROM information_schema.TABLES
+               WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('Users', 'UserSessions')")"
+case "$account_tables" in
+    0) "${db_admin[@]}" concert_tracker < backend/database/migrations/001_accounts.sql ;;
+    2) ;;
+    *) fail "Das lokale Kontoschema ist unvollständig." ;;
+esac
+"${db_admin[@]}" concert_tracker < backend/database/migrations/003_admin_password_change.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/004_admin_webauthn.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/005_session_role.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/006_passkey_setup_session.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/007_account_administration.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/008_passkey_recovery.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/009_sensitive_confirmation.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/010_auth_cleanup_indexes.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/011_shared_auth_limits.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/012_totp_and_trusted_devices.sql
+# An empty development database can be migrated before an account exists.
+owned_schema="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
+    --execute="SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+               WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'fk_event_participants_participant'")"
+if [[ "$owned_schema" == 0 ]]; then
+    has_concert_data="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
+        --execute='SELECT EXISTS (SELECT 1 FROM ConcertBands) OR EXISTS (SELECT 1 FROM ConcertEvents)
+                       OR EXISTS (SELECT 1 FROM ConcertParticipants) OR EXISTS (SELECT 1 FROM EventBands)
+                       OR EXISTS (SELECT 1 FROM EventParticipants)')"
+    if [[ "$has_concert_data" == 1 ]]; then
+        owner_login="${CONCERT_OWNER_LOGIN:-}"
+        [[ "$owner_login" =~ ^[a-z0-9][a-z0-9_.-]{0,63}$ ]] \
+            || fail "Setze CONCERT_OWNER_LOGIN auf das Konto, dem die vorhandenen Konzertdaten gehören sollen."
+        command -v mariadb-dump >/dev/null || fail "mariadb-dump wird vor der Zuordnung bestehender Konzertdaten benötigt."
+        backup_file="$(mktemp "$state_dir/pre-ownership.XXXXXXXX")"
+        mariadb-dump --no-defaults --protocol=socket --socket="$socket" --user="$(id -un)" \
+            --single-transaction concert_tracker > "$backup_file"
+        printf 'Datenbanksicherung vor der Zuordnung: %s\n' "$backup_file"
+        {
+            printf "SET @concert_owner_login = '%s';\n" "$owner_login"
+            cat backend/database/migrations/002_concert_ownership.sql
+        } | "${db_admin[@]}" concert_tracker
+    else
+        "${db_admin[@]}" concert_tracker < backend/database/migrations/002_concert_ownership.sql
+    fi
+fi
+
+account_exists="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
+    --execute='SELECT EXISTS (SELECT 1 FROM Users)')"
+if [[ "$account_exists" == 0 ]]; then
+    (
+        cd backend
+        node <<'JS'
+const argon2 = require('argon2');
+
+argon2.hash('admin', {
+    type: argon2.argon2id,
+    memoryCost: 64 * 1024,
+    timeCost: 3,
+    parallelism: 1,
+}).then(hash => {
+    console.log("INSERT INTO Users (login_name, password_hash, role, status, must_change_password)");
+    console.log(`SELECT 'admin', '${hash}', 'admin', 'active', TRUE WHERE NOT EXISTS (SELECT 1 FROM Users);`);
+}).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
+JS
+    ) | "${db_admin[@]}" concert_tracker
+fi
+
+if [[ ! -s "$state_dir/totp-key" ]]; then
+    has_totp="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
+        --execute='SELECT EXISTS (SELECT 1 FROM TotpCredentials WHERE last_counter IS NOT NULL)')"
+    [[ "$has_totp" == 0 ]] || fail "Stelle .local-dev/totp-key wieder her. Die Datenbank enthält bereits aktive Authenticator-Einrichtungen."
+    totp_key_tmp="$(mktemp "$state_dir/totp-key.XXXXXXXX")"
+    node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))' > "$totp_key_tmp"
+    mv "$totp_key_tmp" "$state_dir/totp-key"
+fi
+
 (
     cd backend
     export DB_SOCKET_PATH="$socket" DB_USER=concerttracker DB_PASSWORD=concerttracker-local
+    export TOTP_ENCRYPTION_KEY="$(cat "$state_dir/totp-key")"
     export DB_NAME=concert_tracker CLIENT_ORIGIN=http://localhost:5173 BACKEND_HOST=127.0.0.1
     exec npm run dev
 ) &

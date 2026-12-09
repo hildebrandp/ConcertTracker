@@ -1,22 +1,30 @@
 import { Request, Response } from 'express';
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
+import { sessionToken } from '../auth/sessionCookie';
+import { consumeSessionConfirmation } from '../auth/sessions';
 
-export async function deleteAllConcertData(connection: Awaited<ReturnType<typeof getConnection>>) {
-    await connection.query('DELETE FROM EventParticipants');
-    await connection.query('DELETE FROM EventBands');
-    await connection.query('DELETE FROM ConcertEvents');
-    await connection.query('DELETE FROM ConcertBands');
-    await connection.query('DELETE FROM ConcertVenues');
-    await connection.query('DELETE FROM ConcertParticipants');
+export async function deleteAllConcertData(connection: Awaited<ReturnType<typeof getConcertConnection>>) {
+    await connection.query('DELETE FROM EventParticipants WHERE user_id = @concert_owner');
+    await connection.query('DELETE FROM EventBands WHERE user_id = @concert_owner');
+    await connection.query('DELETE FROM ConcertEvents WHERE user_id = @concert_owner');
+    await connection.query('DELETE FROM ConcertBands WHERE user_id = @concert_owner');
+    await connection.query('DELETE FROM ConcertParticipants WHERE user_id = @concert_owner');
 }
 
-export const clear_AllData = async (_req: Request, res: Response) => {
+export const clear_AllData = async (req: Request, res: Response) => {
     console.debug('Call: clear_AllData');
     let connection;
 
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
         await connection.beginTransaction();
+
+        const token = sessionToken(req);
+        if (!token || !(await consumeSessionConfirmation(connection, token, 'clear_concerts'))) {
+            await connection.rollback();
+            res.status(403).json({ code: 'REAUTHENTICATION_REQUIRED' });
+            return;
+        }
 
         await deleteAllConcertData(connection);
 
@@ -27,10 +35,10 @@ export const clear_AllData = async (_req: Request, res: Response) => {
             try {
                 await connection.rollback();
             } catch (rollbackError) {
-                console.error('Rollback failed:', rollbackError);
+                console.error('Rollback failed.');
             }
         }
-        console.error('Error deleting all data:', error);
+        console.error('Error deleting all data.');
         res.status(500).json({ message: 'Database error' });
     } finally {
         if (connection) connection.end();

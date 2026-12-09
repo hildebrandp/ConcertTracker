@@ -1,4 +1,5 @@
 import { json, Router } from 'express';
+import { requireSharedVenueAdmin } from '../auth/concertAccess';
 import { get_AllConcertBands, get_ConcertBand_ById, create_ConcertBand, update_ConcertBand_ById, delete_ConcertBand_ById } from '../controllers/concertBands';
 import { get_AllConcertEvents, get_ConcertEvent_ById, create_ConcertEvent, update_ConcertEvent_ById, get_ConcertOverview, get_ConcertDetails, create_ConcertEvent_WithBands, update_ConcertEvent_WithBands, delete_ConcertEvent_ById } from '../controllers/concertEvents';
 import { get_AllConcertParticipants, get_ConcertParticipant_ById, create_ConcertParticipant, update_ConcertParticipant_ById } from '../controllers/concertParticipants';
@@ -45,8 +46,8 @@ router.put('/concertParticipants/:id', update_ConcertParticipant_ById);
 router.get('/concertVenues', get_AllConcertVenues);
 router.get('/concertVenues/:id', get_ConcertVenue_ById);
 router.post('/concertVenues/', create_ConcertVenue);
-router.put('/concertVenues/:id', update_ConcertVenue_ById);
-router.delete('/concertVenues/:id', delete_ConcertVenue_ById);
+router.put('/concertVenues/:id', requireSharedVenueAdmin, update_ConcertVenue_ById);
+router.delete('/concertVenues/:id', requireSharedVenueAdmin, delete_ConcertVenue_ById);
 
 // API routes for Event-Bands
 router.get('/eventBands', get_AllEventBands);

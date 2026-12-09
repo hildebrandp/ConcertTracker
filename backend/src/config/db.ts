@@ -12,11 +12,13 @@ const pool = mariadb.createPool({
 	connectionLimit: 5,
 });
 
+export const closeDatabasePool = () => pool.end();
+
 export const getConnection = async () => {
 	try {
 		return await pool.getConnection();
 	} catch (error) {
-		console.error('Error connecting to the database:', error);
+		console.error('Error connecting to the database.');
 		throw error;
 	}
 };

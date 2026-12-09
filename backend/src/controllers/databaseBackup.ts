@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
-import { getConnection } from '../config/db';
+import { getConcertConnection } from '../auth/concertAccess';
 import { deleteAllConcertData } from './admin';
+import { sessionToken } from '../auth/sessionCookie';
+import { consumeSessionConfirmation } from '../auth/sessions';
 
 const tables = {
     ConcertBands: 'id name genre origin_country rating notes link website',
@@ -15,6 +17,7 @@ type Table = keyof typeof tables;
 type BackupRow = Record<string, string | number | null>;
 type BackupData = Record<Table, BackupRow[]>;
 const tableNames = Object.keys(tables) as Table[];
+const venueIdentityColumns = ['name', 'address', 'city', 'state', 'country', 'postal_code'];
 const format = 'ConcertTracker';
 const version = 1;
 
@@ -85,7 +88,7 @@ function readBackup(backup: unknown): BackupData {
 export async function exportDatabase(_req: Request, res: Response) {
     let connection;
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
         await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         await connection.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
         const data = {} as BackupData;
@@ -96,14 +99,17 @@ export async function exportDatabase(_req: Request, res: Response) {
                     ? `CAST(${column} AS CHAR CHARACTER SET utf8mb4) AS ${column}`
                     : column,
             );
-            data[table] = await connection.query(`SELECT ${columns.join(', ')} FROM ${table} ORDER BY id`);
+            const scope = table === 'ConcertVenues'
+                ? 'id IN (SELECT venue_id FROM ConcertEvents WHERE user_id = @concert_owner)'
+                : 'user_id = @concert_owner';
+            data[table] = await connection.query(`SELECT ${columns.join(', ')} FROM ${table} WHERE ${scope} ORDER BY id`);
         }
         await connection.commit();
         res.set('Cache-Control', 'no-store');
         res.attachment(`concerttracker-backup-${new Date().toISOString().slice(0, 10)}.json`);
         res.json({ format, version, data });
     } catch (error) {
-        console.error('Error exporting database:', error);
+        console.error('Error exporting database.');
         res.status(500).json({ message: 'Database export failed.' });
     } finally {
         if (connection) await connection.release();
@@ -127,25 +133,50 @@ export async function importDatabase(req: Request, res: Response) {
 
     let connection;
     try {
-        connection = await getConnection();
+        connection = await getConcertConnection(res);
         await connection.beginTransaction();
-        if (mode === 'replace') await deleteAllConcertData(connection);
+        if (mode === 'replace') {
+            const token = sessionToken(req);
+            if (!token || !(await consumeSessionConfirmation(connection, token, 'replace_backup'))) {
+                await connection.rollback();
+                res.status(403).json({ code: 'REAUTHENTICATION_REQUIRED' });
+                return;
+            }
+            await deleteAllConcertData(connection);
+        }
 
         const importedIds = new Map<Table, Map<number, number>>();
         for (const table of tableNames) {
-            const columns = tables[table].split(' ').slice(mode === 'append' ? 1 : 0);
+            const columns = tables[table].split(' ').slice(1);
             const placeholders = columns.map(() => '?').join(', ');
-            const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`;
+            const shared = table === 'ConcertVenues';
+            const insertColumns = shared ? columns.join(', ') : `user_id, ${columns.join(', ')}`;
+            const insertValues = shared ? placeholders : `@concert_owner, ${placeholders}`;
+            const sql = `INSERT INTO ${table} (${insertColumns}) VALUES (${insertValues})`;
             const tableIds = new Map<number, number>();
             for (const row of data[table]) {
                 const values = columns.map((column) => {
                     const target = references[column];
-                    return mode === 'append' && target
-                        ? importedIds.get(target)!.get(row[column] as number)
-                        : row[column];
+                    return target ? importedIds.get(target)!.get(row[column] as number) : row[column];
                 });
+                if (shared) {
+                    const venues = await connection.query<{ id: number }[]>(
+                        `SELECT id FROM ConcertVenues WHERE ${venueIdentityColumns.map(column => `${column} <=> ?`).join(' AND ')}
+                         ORDER BY id LIMIT 2`,
+                        venueIdentityColumns.map(column => row[column]),
+                    );
+                    if (venues.length > 1) {
+                        await connection.rollback();
+                        res.status(409).json({ code: 'AMBIGUOUS_VENUE', message: 'A venue in the backup matches multiple catalog entries.' });
+                        return;
+                    }
+                    if (venues.length === 1) {
+                        tableIds.set(row.id as number, venues[0].id);
+                        continue;
+                    }
+                }
                 const result = await connection.query(sql, values);
-                if (mode === 'append') tableIds.set(row.id as number, Number(result.insertId));
+                tableIds.set(row.id as number, Number(result.insertId));
             }
             importedIds.set(table, tableIds);
         }
@@ -153,7 +184,7 @@ export async function importDatabase(req: Request, res: Response) {
         await connection.commit();
         res.json({ message: 'Database imported successfully.' });
     } catch (error) {
-        console.error('Error importing database:', error);
+        console.error('Error importing database.');
         res.status(500).json({ message: 'Database import failed. No changes were saved.' });
     } finally {
         // Releasing a pooled connection rolls back any uncommitted transaction.
