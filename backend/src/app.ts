@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import YAML from 'yaml';
 import express, { Application } from 'express';
-import { json } from 'body-parser';
 import swaggerUi from 'swagger-ui-express';
 
 import routes from './routes/routes';
@@ -13,8 +12,6 @@ const app: Application = express();
 const swaggerFile = path.resolve(__dirname, './routes/openapi/openapi.json');
 const swaggerData = fs.readFileSync(swaggerFile, 'utf8');
 const swaggerDocument = YAML.parse(swaggerData);
-
-app.use(json()); // Middleware to parse JSON
 
 // Basic CORS for local dev and simple deployments (override via CLIENT_ORIGIN if needed)
 const clientOrigin = process.env.CLIENT_ORIGIN ?? '*';

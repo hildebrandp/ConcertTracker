@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { json, Router } from 'express';
 import { get_AllConcertBands, get_ConcertBand_ById, create_ConcertBand, update_ConcertBand_ById, delete_ConcertBand_ById } from '../controllers/concertBands';
 import { get_AllConcertEvents, get_ConcertEvent_ById, create_ConcertEvent, update_ConcertEvent_ById, get_ConcertOverview, get_ConcertDetails, create_ConcertEvent_WithBands, update_ConcertEvent_WithBands, delete_ConcertEvent_ById } from '../controllers/concertEvents';
 import { get_AllConcertParticipants, get_ConcertParticipant_ById, create_ConcertParticipant, update_ConcertParticipant_ById } from '../controllers/concertParticipants';
@@ -10,7 +10,13 @@ import { get_BandSummaries } from '../controllers/bandSummaries';
 import { get_EventBandSummaries } from '../controllers/eventBandSummaries';
 import { clear_AllData } from '../controllers/admin';
 
+import { exportDatabase, importDatabase } from '../controllers/databaseBackup';
+
 const router = Router();
+
+router.get('/admin/backup', exportDatabase);
+router.post('/admin/backup', json({ limit: '100mb' }), importDatabase);
+router.use(json());
 
 // API routes for Concert-Bands
 router.get('/concertBands', get_AllConcertBands);

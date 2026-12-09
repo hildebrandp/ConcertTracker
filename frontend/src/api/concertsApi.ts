@@ -740,6 +740,18 @@ export async function deleteEventParticipant(
   );
 }
 
+export const databaseBackupAvailable = !USE_MOCK;
+export type DatabaseImportMode = "append" | "replace";
+
+export async function exportDatabase(): Promise<Blob> {
+  const { data } = await http.get<Blob>("/admin/backup", { responseType: "blob", timeout: 0 });
+  return data;
+}
+
+export async function importDatabase(backup: unknown, mode: DatabaseImportMode): Promise<void> {
+  await http.post("/admin/backup", { mode, backup }, { timeout: 0 });
+}
+
 export async function clearAllData(): Promise<void> {
   if (USE_MOCK) {
     await mockDelay(80);

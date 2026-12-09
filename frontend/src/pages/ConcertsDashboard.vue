@@ -29,7 +29,35 @@
             <input v-model="darkMode" type="checkbox" />
             <span>Dark mode</span>
           </label>
-          <button class="danger" type="button" @click="confirmClearAll">
+          <template v-if="databaseBackupAvailable">
+            <button class="secondary" type="button" :disabled="backupBusy" @click="downloadBackup">
+              Export Database
+            </button>
+            <button class="secondary" type="button" :disabled="backupBusy" @click="backupInput?.click()">
+              Import Database
+            </button>
+            <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="selectBackup" />
+            <fieldset v-if="backupFile" :disabled="backupBusy" class="backup-import">
+              <legend>How should this backup be imported?</legend>
+              <p>{{ backupFile.name }}</p>
+              <label>
+                <input v-model="importMode" type="radio" value="append" name="database-import-mode" />
+                Append a copy and keep existing data
+              </label>
+              <label>
+                <input v-model="importMode" type="radio" value="replace" name="database-import-mode" />
+                Replace all existing data with this backup
+              </label>
+              <button class="secondary" type="button" :disabled="!importMode" @click="restoreBackup">
+                Import selected backup
+              </button>
+              <button class="secondary" type="button" @click="resetBackupSelection">Cancel</button>
+            </fieldset>
+            <p v-if="backupBusy" role="status">Processing backup…</p>
+            <p v-if="backupError" role="alert">{{ backupError }}</p>
+            <p v-if="backupMessage" role="status">{{ backupMessage }}</p>
+          </template>
+          <button class="danger" type="button" :disabled="backupBusy" @click="confirmClearAll">
             Delete all data
           </button>
         </div>
@@ -268,6 +296,10 @@ import {
   getConcertParticipants,
   getEventParticipants,
   clearAllData,
+  databaseBackupAvailable,
+  exportDatabase,
+  importDatabase,
+  type DatabaseImportMode,
   deleteConcertBand,
   deleteConcertEvent,
   deleteConcertVenue,
@@ -370,6 +402,12 @@ const updateEventId = ref<number | null>(null);
 const reopenEventId = ref<number | null>(null);
 const darkMode = ref(false);
 const settingsOpen = ref(false);
+const backupInput = ref<HTMLInputElement | null>(null);
+const backupFile = ref<File | null>(null);
+const importMode = ref<DatabaseImportMode | null>(null);
+const backupBusy = ref(false);
+const backupError = ref("");
+const backupMessage = ref("");
 const frontendVersion = import.meta.env.VITE_FRONTEND_VERSION ?? "dev";
 const backendVersion = import.meta.env.VITE_BACKEND_VERSION ?? "dev";
 const anyModalOpen = computed(
@@ -1473,6 +1511,71 @@ async function confirmDeleteVenue() {
   }
 }
 
+function resetBackupSelection() {
+  backupFile.value = null;
+  importMode.value = null;
+  backupError.value = "";
+  backupMessage.value = "";
+}
+
+function selectBackup(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  resetBackupSelection();
+  backupFile.value = file;
+  input.value = "";
+}
+
+async function downloadBackup() {
+  backupBusy.value = true;
+  backupError.value = "";
+  backupMessage.value = "";
+  try {
+    const backup = await exportDatabase();
+    const url = URL.createObjectURL(backup);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `concerttracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    backupError.value = "Could not export the database.";
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+async function restoreBackup() {
+  const file = backupFile.value;
+  const mode = importMode.value;
+  if (!file || !mode || backupBusy.value) return;
+  backupBusy.value = true;
+  backupError.value = "";
+  try {
+    const backup: unknown = JSON.parse(await file.text());
+    await importDatabase(backup, mode);
+    resetBackupSelection();
+    bandLookup.value = [];
+    await refreshData();
+    backupMessage.value = "Database imported successfully.";
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      backupError.value = "This file does not contain valid JSON.";
+    } else if (isAxiosError(error)) {
+      backupError.value = error.response?.status === 413
+        ? "The backup exceeds the upload limit."
+        : error.response?.data?.message ?? "Could not import the database.";
+    } else {
+      backupError.value = "Could not read the backup file.";
+    }
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
 async function confirmClearAll() {
   const ok = window.confirm(
     "Delete ALL data (events, bands, venues, participants)? This cannot be undone."
@@ -1771,7 +1874,8 @@ async function handleEventUpdated() {
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  max-height: 100%;
+  overflow: auto;
   height: fit-content;
   color: var(--text);
 }
@@ -1795,6 +1899,17 @@ async function handleEventUpdated() {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.backup-import {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.backup-import p {
+  margin: 0;
 }
 
 .close {

@@ -26,9 +26,8 @@
 
 ## 4. Daten sichern und wiederherstellen
 
-- [ ] Die Konzertliste als CSV exportieren.
-- [ ] In den Einstellungen die Schaltfläche „Export Database“ hinzufügen. Sie lädt ein vollständiges JSON-Backup aller Daten des angemeldeten Nutzers herunter, einschließlich Konzerten, Bands, Auftritten, Veranstaltungsorten, Setlists und Begleitungen.
-- [ ] In den Einstellungen die Schaltfläche „Import Database“ hinzufügen. Sie nimmt die von „Export Database“ erzeugte Datei an und stellt die Nutzerdaten samt ihren Verknüpfungen wieder her.
+- [x] In den Einstellungen lädt „Export Database“ ein vollständiges JSON-Backup mit Konzerten, Bands, Auftritten, Veranstaltungsorten, Setlists und Begleitungen herunter. Der Export umfasst derzeit die gesamte Instanz. Benutzerkonten und Zugriffsschutz folgen in Punkt 5.
+- [x] „Import Database“ stellt Daten und Verknüpfungen aus dem JSON-Backup wieder her. Beim Import kann der vorhandene Datenbestand ersetzt oder um eine Kopie der Sicherung erweitert werden.
 
 ## 5. Zugriff absichern
 

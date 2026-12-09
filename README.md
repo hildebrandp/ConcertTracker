@@ -4,6 +4,17 @@ ConcertTracker is a personal concert journal you can use in your browser. Log sh
 
 The dashboard shows your most recent and upcoming concerts. Searchable lists help you find past entries, bands, performances, venues, and companions. The dashboard also tracks concert attendance, performances, and ticket spending for the current year and across all years.
 
+## Back up and restore your data
+
+In **Settings**, select **Export Database** to download a JSON backup of the instance. It includes concerts, bands, performances, venues, setlists, companions, and their relationships.
+
+Select **Import Database**, choose the backup, and select how to restore it.
+
+- **Append** keeps the current data and adds a copy of the backup with new IDs. Importing the same file again adds another copy.
+- **Replace** replaces the current data with the backup and restores the original IDs.
+
+Both modes preserve the relationships in the backup. The settings use the database connected to the backend for this instance.
+
 ## Project structure
 
 | Component | Purpose |
@@ -43,3 +54,30 @@ docker compose -f configuration.yml up -d
 ```
 
 MariaDB imports the schema when it initializes an empty database volume.
+
+### Publish images to Docker Hub
+
+Create the `concerttracker_backend` and `concerttracker_frontend` repositories on Docker Hub. The commands below use the `schisskiss` namespace from [configuration.yml](configuration.yml). If you publish under a different account, update the namespace in the image tags and in the Compose file.
+
+Run the following from the project root to build and publish images for Linux on x86-64 and ARM64. The database and its volume are separate from these images. [Docker Hub publishing guide](https://docs.docker.com/docker-hub/repos/manage/hub-images/push/)
+
+```bash
+docker login
+
+docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_backend:latest --push ./backend
+
+docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_frontend:latest --push ./frontend
+```
+
+On an existing Compose installation, pull the updated images and restart the services. Compose reuses the existing database volume.
+
+```bash
+docker compose -f configuration.yml pull frontend backend
+docker compose -f configuration.yml up -d
+```
+
+### Make an instance publicly accessible
+
+Keep the instance private until login and server-side authorization from [TODO item 5](Todo.md#5-zugriff-absichern) are implemented. The current API allows unauthenticated callers to export, replace, and delete concert data.
+
+For a public deployment, expose the frontend through an HTTPS reverse proxy. The frontend already proxies `/api` to the backend over the Compose network. Remove public port mappings for the backend, MariaDB, and phpMyAdmin. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
