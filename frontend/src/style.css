@@ -7,6 +7,7 @@
   --muted: rgba(0, 0, 0, 0.6);
   --accent: #0b4da2;
   --danger: #7a0b0b;
+  --success: #176433;
   background: var(--bg);
   color: var(--text);
 }
@@ -41,6 +42,7 @@ body.dark {
   --muted: rgba(255, 255, 255, 0.6);
   --accent: #7fb2ff;
   --danger: #ff8a8a;
+  --success: #9ce4ad;
 }
 
 body.modal-open {

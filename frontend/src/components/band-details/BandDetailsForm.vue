@@ -1,15 +1,15 @@
 <template>
   <form class="grid" @submit.prevent="$emit('submit')">
     <div class="field">
-      <label for="band-name">Name</label>
+      <label for="band-name">{{ t('Name') }}</label>
       <input id="band-name" v-model.trim="form.name" type="text" required />
     </div>
     <div class="field">
-      <label for="band-genre">Genre</label>
+      <label for="band-genre">{{ t('Genre') }}</label>
       <input id="band-genre" v-model.trim="form.genre" type="text" list="band-genre-options" />
     </div>
     <div class="field">
-      <label for="band-origin">Origin country</label>
+      <label for="band-origin">{{ t('Origin country') }}</label>
       <input
         id="band-origin"
         v-model.trim="form.origin_country"
@@ -18,11 +18,11 @@
       />
     </div>
     <div class="field">
-      <label for="band-rating">Rating</label>
+      <label for="band-rating">{{ t('Rating') }}</label>
       <div
         class="star-rating"
         role="radiogroup"
-        aria-label="Band rating"
+        :aria-label="t('Band rating')"
         @mouseleave="hoverModel = null"
       >
         <span v-for="star in 5" :key="star" class="star">
@@ -32,40 +32,41 @@
           <button
             type="button"
             class="half left"
-            :aria-label="`Set rating to ${star * 2 - 1}`"
+            :aria-label="t('Set rating to {rating}', { rating: star * 2 - 1 })"
             @click="setRating(star * 2 - 1)"
             @mouseenter="setHover(star * 2 - 1)"
           ></button>
           <button
             type="button"
             class="half right"
-            :aria-label="`Set rating to ${star * 2}`"
+            :aria-label="t('Set rating to {rating}', { rating: star * 2 })"
             @click="setRating(star * 2)"
             @mouseenter="setHover(star * 2)"
           ></button>
         </span>
         <button type="button" class="star-clear" @click="setRating(0)">
-          Clear
+          {{ t('Clear') }}
         </button>
       </div>
-      <div class="rating-hint">0-10 (half stars)</div>
+      <div class="rating-hint">{{ t('0-10 (half stars)') }}</div>
     </div>
     <div class="field full">
-      <label for="band-link">Plex Link</label>
+      <label for="band-link">{{ t('Plex Link') }}</label>
       <input id="band-link" v-model.trim="form.link" type="text" />
     </div>
     <div class="field full">
-      <label for="band-website">Website</label>
+      <label for="band-website">{{ t('Website') }}</label>
       <input id="band-website" v-model.trim="form.website" type="text" />
     </div>
     <div class="field full">
-      <label for="band-notes">Notes</label>
+      <label for="band-notes">{{ t('Notes') }}</label>
       <textarea id="band-notes" v-model.trim="form.notes" rows="3" />
     </div>
   </form>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 
 type BandForm = {

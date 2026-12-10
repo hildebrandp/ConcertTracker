@@ -7,20 +7,21 @@
     </button>
     <div v-if="open" class="account-panel">
       <button class="item" type="button" role="switch" :aria-checked="darkMode" @click="emit('toggle-dark-mode')">
-        Dark mode <span class="switch" aria-hidden="true"></span>
+        {{ t('Dark mode') }} <span class="switch" aria-hidden="true"></span>
       </button>
-      <button class="item" type="button" @click="act('user-settings')">User settings</button>
-      <button class="item" type="button" @click="act('general-settings')">General settings</button>
-      <button v-if="admin" class="item" type="button" @click="act('account-administration')">User management</button>
+      <button class="item" type="button" @click="act('user-settings')">{{ t('User settings') }}</button>
+      <button class="item" type="button" @click="act('general-settings')">{{ t('General settings') }}</button>
+      <button v-if="admin" class="item" type="button" @click="act('account-administration')">{{ t('User management') }}</button>
       <button class="item sign-out" type="button" :disabled="signingOut" @click="emit('sign-out')">
-        {{ signingOut ? "Signing out…" : "Sign out" }}
+        {{ signingOut ? t('Signing out…') : t('Sign out') }}
       </button>
-      <p v-if="logoutError" class="error" role="alert">{{ logoutError }}</p>
+      <p v-if="logoutError" class="error" role="alert">{{ t(logoutError) }}</p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import { onMounted, onUnmounted, ref } from "vue";
 
 defineProps<{ accountName: string; admin?: boolean; darkMode: boolean; signingOut: boolean; logoutError: string }>();

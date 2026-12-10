@@ -33,18 +33,18 @@
 
 Bei einer öffentlich erreichbaren Installation hat dieser Punkt Vorrang.
 
-- [ ] Benutzerkonten anlegen können und die Anmeldung mit diesen Konten ermöglichen.
-- [ ] Bei der Ersteinrichtung ein initiales Admin-Konto anlegen und dessen Passwort über eine Umgebungsvariable konfigurieren.
-- [ ] Anmeldesitzungen per Cookie verwalten und serverseitig prüfen.
-- [ ] Den Zugriff auf die API absichern, insbesondere das Löschen aller Daten.
+- [x] Benutzerkonten anlegen können und die Anmeldung mit diesen Konten ermöglichen.
+- [x] Bei der Ersteinrichtung ein initiales Admin-Konto anlegen und dessen Passwort über eine Umgebungsvariable konfigurieren.
+- [x] Anmeldesitzungen per Cookie verwalten und serverseitig prüfen.
+- [x] Den Zugriff auf die API absichern, insbesondere das Löschen aller Daten.
 
 ## 6. Einstellungen erweitern
 
-- [ ] Datenbankgröße und Softwareversion in den Einstellungen anzeigen.
-- [ ] In den Einstellungen auf verfügbare Updates hinweisen.
+- [x] Frontend- und Backend-Version in den Einstellungen anzeigen. Admins sehen zusätzlich die geschätzte Größe der Datenbanktabellen und Indizes.
+- [x] In den Einstellungen auf neuere Versionstags der ConcertTracker-Images auf Docker Hub hinweisen.
 
 ## Später
 
-- [ ] Konzerte aus Kalenderdateien im iCalendar-Format (`.ics`) importieren können.
-- [ ] Eine eigene Statistikseite ergänzen.
-- [ ] Einen Jahresrückblick mit den meistgesehenen Bands, häufigsten Veranstaltungsorten, Konzerten pro Monat und jährlichen Ticketausgaben ergänzen.
+- [x] Konzerte aus Kalenderdateien im iCalendar-Format (`.ics`) mit Vorschau und Zuordnung der Veranstaltungsorte importieren können.
+- [x] Eine eigene Statistikseite mit Konzerten pro Jahr und Monat, Bands, Veranstaltungsorten und erfassten Ticketausgaben ergänzen.
+- [x] Einen Jahresrückblick mit Konzertliste, meistgesehenen Bands, häufigsten Veranstaltungsorten, Konzerten pro Monat und jährlichen Ticketausgaben ergänzen.

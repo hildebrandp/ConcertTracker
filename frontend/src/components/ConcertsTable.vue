@@ -1,14 +1,14 @@
 ﻿<template>
   <div class="table-card">
     <div class="table-header">
-      <h2>{{ title }}</h2>
-      <div v-if="!compact && hint" class="hint">{{ hint }}</div>
+      <h2>{{ t(title) }}</h2>
+      <div v-if="!compact && hint" class="hint">{{ t(hint) }}</div>
     </div>
 
     <ul v-if="compact && concerts.length" class="compact-concerts">
       <li v-for="concert in concerts" :key="concert.id">
         <button type="button" @click="$emit('select', concert.id)">
-          <time :datetime="formatDate(concert.date)">{{ formatDate(concert.date) }}</time>
+          <time :datetime="concert.date.slice(0, 10)">{{ formatDate(concert.date) }}</time>
           <span>
             <strong>{{ concert.name }}</strong>
             <span v-if="concert.venueName" class="compact-venue">{{ concert.venueName }}</span>
@@ -16,7 +16,7 @@
         </button>
       </li>
     </ul>
-    <p v-else-if="compact" class="empty">{{ emptyMessage }}</p>
+    <p v-else-if="compact" class="empty">{{ t(emptyMessage) }}</p>
 
     <table v-else class="table">
       <thead>
@@ -33,12 +33,12 @@
               type="button"
               @click="requestSort(col.key)"
             >
-              {{ col.label }}
+              {{ t(col.label) }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator(col.key) }}
               </span>
             </button>
-            <span v-else>{{ col.label }}</span>
+            <span v-else>{{ t(col.label) }}</span>
           </th>
         </tr>
       </thead>
@@ -54,26 +54,26 @@
           role="button"
           tabindex="0"
         >
-          <td data-label="Date">
+          <td :data-label="t('Date')">
             <div class="date-cell">
               <span>{{ formatDate(c.date) }}</span>
-              <span v-if="isUpcoming(c.date)" class="pill upcoming-pill">Upcoming</span>
+              <span v-if="isUpcoming(c.date)" class="pill upcoming-pill">{{ t('Upcoming') }}</span>
               <span v-if="isUpcoming(c.date)" class="pill countdown-pill">
                 {{ countdownLabel(c.date) }}
               </span>
             </div>
           </td>
-          <td data-label="Concert" class="name">{{ c.name }}</td>
-          <td data-label="Venue">{{ c.venueName ?? "-" }}</td>
-          <td data-label="Bands">{{ c.bandCount ?? "-" }}</td>
-          <td data-label="Participants">{{ c.participantCount ?? "-" }}</td>
-          <td data-label="Rating">
+          <td :data-label="t('Concert')" class="name">{{ c.name }}</td>
+          <td :data-label="t('Venue')">{{ c.venueName ?? "-" }}</td>
+          <td :data-label="t('Bands')">{{ c.bandCount ?? "-" }}</td>
+          <td :data-label="t('Participants')">{{ c.participantCount ?? "-" }}</td>
+          <td :data-label="t('Rating')">
             <span class="rating">{{ c.rating }}</span>
           </td>
         </tr>
 
         <tr v-if="concerts.length === 0">
-          <td colspan="6" class="empty">No concerts found.</td>
+          <td colspan="6" class="empty">{{ t('No concerts found.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -81,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDate, formatRelativeDays, t } from "../i18n";
 import { toRefs } from "vue";
 import type { ConcertListItemDto } from "../api/types";
 
@@ -141,13 +142,10 @@ function ariaSort(key: SortKey) {
   return sortDir.value === "asc" ? "ascending" : "descending";
 }
 
-function formatDate(iso: string) {
-  // Simple, stable formatting without timezone surprises for YYYY-MM-DD
-  return iso.length >= 10 ? iso.slice(0, 10) : iso;
-}
+
 
 function isUpcoming(iso: string) {
-  const key = formatDate(iso);
+  const key = iso.slice(0, 10);
   if (!key) return false;
   const today = new Date();
   const yyyy = today.getFullYear();
@@ -158,7 +156,7 @@ function isUpcoming(iso: string) {
 }
 
 function countdownLabel(iso: string) {
-  const key = formatDate(iso);
+  const key = iso.slice(0, 10);
   if (!key) return "";
   const [yearStr, monthStr, dayStr] = key.split("-");
   const year = Number(yearStr);
@@ -167,13 +165,11 @@ function countdownLabel(iso: string) {
   if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
     return "";
   }
-  const eventDate = new Date(year, month - 1, day);
   const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const diffMs = eventDate.getTime() - startOfToday.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const diffMs = Date.UTC(year, month - 1, day) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const diffDays = diffMs / 86_400_000;
   if (diffDays <= 0) return "";
-  return diffDays === 1 ? "in 1 day" : `in ${diffDays} days`;
+  return formatRelativeDays(diffDays);
 }
 </script>
 

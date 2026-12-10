@@ -25,7 +25,8 @@ export interface ConcertListItemDto {
 export interface ConcertEventDto {
   id: ConcertId;
   name: string;
-  datetime: string; // SQL DATETIME (YYYY-MM-DD HH:MM:SS)
+  datetime: string; // SQL DATETIME or ISO string
+  datetime_local?: string; // SQL wall time as entered, without a timezone conversion
   venue_id: number;
   rating?: number | null;
   notes?: string | null;
@@ -36,6 +37,8 @@ export interface ConcertEventDto {
 export interface ConcertVenueDto {
   id: number;
   name: string;
+  city?: string | null;
+  address?: string | null;
   rating?: number | null;
 }
 
@@ -82,6 +85,7 @@ export interface BandSummaryDto {
 
 export interface EventBandSummaryDto {
   event_band_id: number;
+  band_id?: number;
   event_id: number;
   date: string; // ISO date
   band_name: string;
@@ -100,6 +104,8 @@ export interface VenueSummaryDto {
 export interface ConcertBandDto {
   id: number;
   name: string;
+  genre?: string | null;
+  origin_country?: string | null;
 }
 
 export interface ConcertBandDetailsDto {

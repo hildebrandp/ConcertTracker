@@ -4,6 +4,7 @@ import { get_AllConcertBands, get_ConcertBand_ById, create_ConcertBand, update_C
 import { get_AllConcertEvents, get_ConcertEvent_ById, create_ConcertEvent, update_ConcertEvent_ById, get_ConcertOverview, get_ConcertDetails, create_ConcertEvent_WithBands, update_ConcertEvent_WithBands, delete_ConcertEvent_ById } from '../controllers/concertEvents';
 import { get_AllConcertParticipants, get_ConcertParticipant_ById, create_ConcertParticipant, update_ConcertParticipant_ById } from '../controllers/concertParticipants';
 import { get_AllConcertVenues, get_ConcertVenue_ById, create_ConcertVenue, update_ConcertVenue_ById, delete_ConcertVenue_ById } from '../controllers/concertVenues';
+import { searchSetlists } from '../controllers/setlistSearch';
 import { get_AllEventBands, get_EventBand_ById, create_EventBand, update_EventBand_ById, get_AllEventBands_ByEventId, get_AllEventBands_Details_ByEventId } from '../controllers/eventBands';
 import { get_AllEventParticipants, get_EventParticipant_ById, create_EventParticipant, update_EventParticipant_ById, delete_EventParticipant_ByEventAndParticipant } from '../controllers/eventParticipants';
 import { get_StatsOverview } from '../controllers/statsOverview';
@@ -11,10 +12,13 @@ import { get_BandSummaries } from '../controllers/bandSummaries';
 import { get_EventBandSummaries } from '../controllers/eventBandSummaries';
 import { clear_AllData } from '../controllers/admin';
 
+import { getSystemInfo, getSystemUpdates } from '../controllers/systemSettings';
 import { exportDatabase, importDatabase } from '../controllers/databaseBackup';
 
 const router = Router();
 
+router.get('/settings/system', getSystemInfo);
+router.get('/settings/updates', getSystemUpdates);
 router.get('/admin/backup', exportDatabase);
 router.post('/admin/backup', json({ limit: '100mb' }), importDatabase);
 router.use(json());
@@ -53,6 +57,7 @@ router.delete('/concertVenues/:id', requireSharedVenueAdmin, delete_ConcertVenue
 router.get('/eventBands', get_AllEventBands);
 router.get('/eventBandsByEventId/:id', get_AllEventBands_ByEventId);
 router.get('/eventBandsByEventId/:id/details', get_AllEventBands_Details_ByEventId);
+router.get('/eventBands/:id/setlist-search', searchSetlists);
 router.get('/eventBands/:id', get_EventBand_ById);
 router.post('/eventBands/', create_EventBand);
 router.put('/eventBands/:id', update_EventBand_ById);

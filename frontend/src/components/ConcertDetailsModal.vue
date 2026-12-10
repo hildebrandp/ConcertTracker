@@ -3,9 +3,9 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="concert-details-title">
       <div class="modal-header">
         <div class="title">
-          <h2 id="concert-details-title" class="name">{{ details?.name ?? "Concert details" }}</h2>
+          <h2 id="concert-details-title" class="name">{{ details?.name ?? t('Concert details') }}</h2>
           <div class="meta" v-if="details">
-            <span class="meta-item">{{ details.date.slice(0, 10) }}</span>
+            <span class="meta-item">{{ formatDate(details.date) }}</span>
             <button
               v-if="details.venueName && details.venueId"
               type="button"
@@ -15,7 +15,7 @@
               {{ details.venueName }}
             </button>
             <span v-else-if="details.venueName" class="meta-item">{{ details.venueName }}</span>
-            <span v-if="details.rating != null" class="meta-item">Rating {{ details.rating }}/10</span>
+            <span v-if="details.rating != null" class="meta-item">{{ t('Rating') }} {{ details.rating }}/10</span>
             <span class="star-readonly" v-if="details.rating !== null && details.rating !== undefined">
               <span
                 v-for="star in 5"
@@ -27,10 +27,10 @@
               </span>
             </span>
           </div>
-          <div v-else class="meta muted">Loading...</div>
+          <div v-else class="meta muted">{{ t('Loading...') }}</div>
         </div>
 
-        <button class="close" type="button" @click="$emit('close')">Close</button>
+        <button class="close" type="button" @click="$emit('close')">{{ t('Close') }}</button>
       </div>
 
       <div class="modal-body">
@@ -56,15 +56,15 @@
         />
 
         <div v-if="error" class="error">
-          {{ error }}
+          {{ t(error) }}
         </div>
 
         <div v-if="details" class="modal-footer">
           <button type="button" class="danger" @click="$emit('delete-event')">
-            Delete event
+            {{ t('Delete event') }}
           </button>
           <button type="button" class="secondary" @click="$emit('update-event')">
-            Update event
+            {{ t('Update event') }}
           </button>
         </div>
       </div>
@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDate, t } from "../i18n";
 import { computed, ref, toRefs, watch } from "vue";
 import type { ConcertDetailsDto } from "../api/types";
 import type { ConcertParticipantDto } from "../api/types";
@@ -152,7 +153,7 @@ const participantRemoving = ref<Record<number, boolean>>({});
 const setlistDisplay = computed(() => setlistBand.value ? setlistSongs(setlistBand.value) : []);
 const setlistDate = computed(() => {
   if (!details.value?.date) return "";
-  return details.value.date.slice(0, 10);
+  return formatDate(details.value.date);
 });
 
 const availableParticipants = computed(() => {
@@ -337,7 +338,7 @@ async function addParticipant() {
 async function removeParticipant(participant: { id: number; displayName: string }) {
   if (!details.value) return;
   const ok = window.confirm(
-    `Remove "${participant.displayName}" from this event?`
+    t('Remove "{name}" from this event?', { name: participant.displayName })
   );
   if (!ok) return;
   participantRemoving.value = {

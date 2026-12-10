@@ -67,9 +67,12 @@ async function main() {
         }
         const alice = {}, bob = {}, admin = {};
         for (const [client, loginName] of [[alice, 'ci_alice'], [bob, 'ci_bob'], [admin, 'ci_admin']]) {
-            const { response } = await request(client, '/api/auth/login', 200, { method: 'POST', body: { loginName, password } });
+            const rememberMe = client === bob;
+            const body = rememberMe ? { loginName, password, rememberMe } : { loginName, password };
+            const { response } = await request(client, '/api/auth/login', 200, { method: 'POST', body });
             const cookie = response.headers.getSetCookie()[0];
             assert.match(cookie, /^__Host-/);
+            assert.match(cookie, rememberMe ? /; Max-Age=604800(?:;|$)/i : /; Max-Age=28800(?:;|$)/i);
             for (const attribute of [/; HttpOnly/i, /; Secure/i, /; SameSite=Lax/i, /; Path=\//i]) {
                 assert.match(cookie, attribute);
             }
@@ -151,6 +154,18 @@ async function main() {
         });
         const loginAlice = { method: 'POST', body: { loginName: 'ci_alice', password } };
         await request(alice, '/api/auth/login', 200, loginAlice);
+        const shortSessionDatabase = await getConnection();
+        try {
+            const hash = createHash('sha256').update(alice.cookie.split('=')[1]).digest();
+            const [session] = await shortSessionDatabase.query(
+                'SELECT TIMESTAMPDIFF(MINUTE, created_at, idle_expires_at) AS idle, TIMESTAMPDIFF(HOUR, created_at, expires_at) AS hours FROM UserSessions WHERE token_hash = ?',
+                [hash],
+            );
+            assert.equal(Number(session.idle), 30);
+            assert.equal(Number(session.hours), 8);
+        } finally {
+            await shortSessionDatabase.release();
+        }
         const { payload: enrollment } = await request(alice, '/api/auth/account/totp', 200, { method: 'POST', body: { password } });
         const authenticator = new TOTP({ secret: enrollment.secret, digits: 6, period: 30, algorithm: 'SHA1' });
         await request(alice, '/api/auth/account/totp/confirm', 204, {
@@ -161,11 +176,26 @@ async function main() {
         assert.equal(challenge.purpose, 'totp');
         const { response: verified } = await request(null, '/api/auth/mfa/totp', 200, {
             method: 'POST', body: {
-                token: challenge.token, code: authenticator.generate({ timestamp: Date.now() + 30000 }), trustDevice: true,
+                token: challenge.token, code: authenticator.generate({ timestamp: Date.now() + 30000 }), trustDevice: true, rememberMe: true,
             },
         });
         const trustedCookie = verified.headers.getSetCookie().find(value => value.startsWith('__Host-ct_trusted_device='));
         assert.match(trustedCookie, /; Max-Age=2592000/i);
+        const mfaCookie = verified.headers.getSetCookie().find(value => value.startsWith('__Host-ct_session='));
+        assert.match(mfaCookie, /; Max-Age=604800(?:;|$)/i);
+        const sessionDatabase = await getConnection();
+        try {
+            const hash = createHash('sha256').update(mfaCookie.split(';')[0].split('=')[1]).digest();
+            const [session] = await sessionDatabase.query(
+                'SELECT TIMESTAMPDIFF(DAY, created_at, expires_at) AS days, idle_expires_at = expires_at AS persistent FROM UserSessions WHERE token_hash = ?',
+                [hash],
+            );
+            assert.equal(Number(session.days), 7);
+            assert.equal(Number(session.persistent), 1);
+            await request({ cookie: mfaCookie.split(';')[0] }, '/api/auth/me', 200);
+        } finally {
+            await sessionDatabase.release();
+        }
         await request({ cookie: trustedCookie.split(';')[0] }, '/api/auth/login', 200, loginAlice);
         await request(null, '/api/auth/login', 403, loginAlice);
         await closeDatabasePool();

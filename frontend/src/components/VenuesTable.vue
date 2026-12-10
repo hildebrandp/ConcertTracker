@@ -1,8 +1,8 @@
 ﻿<template>
   <div class="table-card">
     <div class="table-header">
-      <h2>{{ title }}</h2>
-      <div class="hint">{{ hint }}</div>
+      <h2>{{ t(title) }}</h2>
+      <div class="hint">{{ t(hint) }}</div>
     </div>
 
     <table class="table">
@@ -10,7 +10,7 @@
         <tr>
           <th :aria-sort="ariaSort('venue')">
             <button class="sort-button" type="button" @click="requestSort('venue')">
-              Venue
+              {{ t('Venue') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("venue") }}
               </span>
@@ -18,7 +18,7 @@
           </th>
           <th style="width: 160px" :aria-sort="ariaSort('lastVisited')">
             <button class="sort-button" type="button" @click="requestSort('lastVisited')">
-              Last visited
+              {{ t('Last visited') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("lastVisited") }}
               </span>
@@ -26,7 +26,7 @@
           </th>
           <th style="width: 90px" :aria-sort="ariaSort('count')">
             <button class="sort-button" type="button" @click="requestSort('count')">
-              Count
+              {{ t('Count') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("count") }}
               </span>
@@ -34,7 +34,7 @@
           </th>
           <th style="width: 120px" :aria-sort="ariaSort('rating')">
             <button class="sort-button" type="button" @click="requestSort('rating')">
-              Rating
+              {{ t('Rating') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("rating") }}
               </span>
@@ -51,16 +51,16 @@
           tabindex="0"
           @click="$emit('select', venue.venue_id)"
         >
-          <td data-label="Venue" class="name">{{ venue.venue_name }}</td>
-          <td data-label="Last visited">{{ formatDate(venue.last_visited_date) }}</td>
-          <td data-label="Count">{{ venue.visit_count }}</td>
-          <td data-label="Rating">
+          <td :data-label="t('Venue')" class="name">{{ venue.venue_name }}</td>
+          <td :data-label="t('Last visited')">{{ formatDate(venue.last_visited_date) }}</td>
+          <td :data-label="t('Count')">{{ venue.visit_count }}</td>
+          <td :data-label="t('Rating')">
             <span class="rating">{{ venue.rating ?? "-" }}</span>
           </td>
         </tr>
 
         <tr v-if="venues.length === 0">
-          <td colspan="4" class="empty">No venues found.</td>
+          <td colspan="4" class="empty">{{ t('No venues found.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDate, t } from "../i18n";
 import { toRefs } from "vue";
 import type { VenueSummaryDto } from "../api/types";
 
@@ -107,10 +108,7 @@ function ariaSort(key: "venue" | "lastVisited" | "count" | "rating") {
   return sortDir.value === "asc" ? "ascending" : "descending";
 }
 
-function formatDate(iso?: string | null) {
-  if (!iso) return "-";
-  return iso.length >= 10 ? iso.slice(0, 10) : iso;
-}
+
 </script>
 
 <style scoped>

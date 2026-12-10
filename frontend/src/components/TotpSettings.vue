@@ -1,29 +1,30 @@
 <template>
   <section v-if="enabled || trusted || setup">
-    <h3>Authenticator app</h3>
-    <p v-if="enabled" role="status">Authenticator codes are enabled.</p>
-    <p v-else-if="trusted">To set up an authenticator, revoke trusted browsers and sign in with MFA again.</p>
+    <h3>{{ t('Authenticator app') }}</h3>
+    <p v-if="enabled" role="status">{{ t('Authenticator codes are enabled.') }}</p>
+    <p v-else-if="trusted">{{ t('To set up an authenticator, revoke trusted browsers and sign in with MFA again.') }}</p>
     <form v-else-if="setup" @submit.prevent="confirm">
-      <p>Scan the QR code with your authenticator app, or enter this setup key manually.</p>
-      <img :src="setup.qr" alt="Authenticator setup QR code" width="180" height="180" />
-      <label for="totp-secret">Setup key</label>
+      <p>{{ t('Scan the QR code with your authenticator app, or enter this setup key manually.') }}</p>
+      <img :src="setup.qr" :alt="t('Authenticator setup QR code')" width="180" height="180" />
+      <label for="totp-secret">{{ t('Setup key') }}</label>
       <input id="totp-secret" :value="setup.secret" readonly />
-      <label for="totp-setup-code">Authenticator code</label>
+      <label for="totp-setup-code">{{ t('Authenticator code') }}</label>
       <input id="totp-setup-code" v-model="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
         maxlength="6" required :disabled="busy" />
-      <button class="primary" type="submit" :disabled="busy">Enable authenticator</button>
-      <button type="button" :disabled="busy" @click="cancel">Cancel setup</button>
+      <button class="primary" type="submit" :disabled="busy">{{ t('Enable authenticator') }}</button>
+      <button type="button" :disabled="busy" @click="cancel">{{ t('Cancel setup') }}</button>
     </form>
     <template v-if="enabled">
-      <p>Trusted browsers skip MFA for 30 days after a successful authenticator code.</p>
-      <button type="button" :disabled="busy" @click="forget">Revoke all trusted browsers</button>
+      <p>{{ t('Trusted browsers skip MFA for 30 days after a successful authenticator code.') }}</p>
+      <button type="button" :disabled="busy" @click="forget">{{ t('Revoke all trusted browsers') }}</button>
     </template>
-    <p v-if="status" role="status">{{ status }}</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="status" role="status">{{ t(status) }}</p>
+    <p v-if="error" class="error" role="alert">{{ t(error) }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import axios from "axios";
 import { ref } from "vue";
 import { finishTotp, revokeTrustedDevices } from "../api/authApi";

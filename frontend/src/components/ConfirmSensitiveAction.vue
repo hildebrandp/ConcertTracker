@@ -1,40 +1,40 @@
 <template>
   <dialog ref="dialog" aria-labelledby="confirm-sensitive-action-title" @close="emit('cancel')" @cancel.prevent="close">
-    <h2 id="confirm-sensitive-action-title">{{ deleting ? "Delete your concert data?" : "Replace your concert data?" }}</h2>
+    <h2 id="confirm-sensitive-action-title">{{ deleting ? t('Delete your concert data?') : t('Replace your concert data?') }}</h2>
     <p>{{ deleting
-      ? "Your concerts, bands, setlists and participants will be deleted. Shared venues will be kept."
-      : "This backup will replace your concerts, bands, setlists and participants. Shared venues will be kept." }}</p>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+      ? t('Your concerts, bands, setlists and participants will be deleted. Shared venues will be kept.')
+      : t('This backup will replace your concerts, bands, setlists and participants. Shared venues will be kept.') }}</p>
+    <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
 
     <form v-if="!challenge" @submit.prevent="submitPassword">
-      <label for="confirm-action-password">Confirm with your password</label>
+      <label for="confirm-action-password">{{ t('Confirm with your password') }}</label>
       <input id="confirm-action-password" v-model="password" type="password" autocomplete="current-password"
         required autofocus :disabled="busy" />
       <div class="actions">
-        <button type="button" class="secondary" :disabled="busy" @click="close">Cancel</button>
-        <button type="submit" class="confirm" :disabled="busy">{{ busy ? "Checking…" : "Continue" }}</button>
+        <button type="button" class="secondary" :disabled="busy" @click="close">{{ t('Cancel') }}</button>
+        <button type="submit" class="confirm" :disabled="busy">{{ busy ? t('Checking…') : t('Continue') }}</button>
       </div>
     </form>
     <div v-else>
       <form v-if="challenge.purpose === 'totp' || useCode" @submit.prevent="submitCode">
-        <label for="confirmation-totp">Authenticator code</label>
+        <label for="confirmation-totp">{{ t('Authenticator code') }}</label>
         <input id="confirmation-totp" v-model="code" inputmode="numeric" autocomplete="one-time-code"
           pattern="[0-9]{6}" maxlength="6" required :disabled="busy" />
         <div class="actions">
-          <button type="button" class="secondary" :disabled="busy" @click="close">Cancel</button>
-          <button type="submit" class="confirm" :disabled="busy">Verify code</button>
+          <button type="button" class="secondary" :disabled="busy" @click="close">{{ t('Cancel') }}</button>
+          <button type="submit" class="confirm" :disabled="busy">{{ t('Verify code') }}</button>
         </div>
       </form>
       <template v-else>
-      <p>Verify your passkey to confirm this action.</p>
+      <p>{{ t('Verify your passkey to confirm this action.') }}</p>
       <div class="actions">
-        <button type="button" class="secondary" :disabled="busy" @click="close">Cancel</button>
+        <button type="button" class="secondary" :disabled="busy" @click="close">{{ t('Cancel') }}</button>
         <button type="button" class="confirm" :disabled="busy" @click="submitPasskey">
-          {{ busy ? "Waiting for passkey…" : "Verify passkey" }}
+          {{ busy ? t('Waiting for passkey…') : t('Verify passkey') }}
         </button>
       </div>
       <button v-if="challenge.totpAvailable" type="button" class="secondary" :disabled="busy" @click="useCode = true">
-        Use an authenticator code
+        {{ t('Use an authenticator code') }}
       </button>
       </template>
     </div>
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import axios from "axios";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { computed, onMounted, ref, shallowRef } from "vue";

@@ -16,10 +16,10 @@ import { cookieName, cookieOptions, sessionToken, trustedDeviceToken } from '../
 const router = Router();
 
 router.post('/login', requireClientOrigin, parseAuthJson, async (req, res) => {
-    const { loginName, password } = req.body ?? {};
+    const { loginName, password, rememberMe = false } = req.body ?? {};
     const normalized = typeof loginName === 'string' ? loginName.trim().toLowerCase() : '';
 
-    if (!/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(normalized)
+    if (typeof rememberMe !== 'boolean' || !/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(normalized)
         || typeof password !== 'string' || password.length === 0 || Buffer.byteLength(password) > 1024) {
         res.status(400).json({ code: 'INVALID_LOGIN_REQUEST' });
         return;
@@ -29,14 +29,14 @@ router.post('/login', requireClientOrigin, parseAuthJson, async (req, res) => {
     if (!release) return;
 
     try {
-        const result = await login(normalized, password, trustedDeviceToken(req));
+        const result = await login(normalized, password, rememberMe, trustedDeviceToken(req));
         switch (result.outcome) {
             case 'authenticated': {
                 const previousToken = sessionToken(req);
                 if (previousToken) {
                     await revokeSession(previousToken);
                 }
-                res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs });
+                res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs(rememberMe) });
                 sendCsrfToken(res, result.token);
                 res.json(result.account);
                 return;
@@ -58,9 +58,9 @@ router.post('/login', requireClientOrigin, parseAuthJson, async (req, res) => {
 });
 
 router.post('/mfa/verify', requireClientOrigin, parseAuthJson, async (req, res) => {
-    const { token, response } = req.body ?? {};
+    const { token, response, rememberMe = false } = req.body ?? {};
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)
-        || !response || typeof response !== 'object' || typeof response.id !== 'string') {
+        || typeof rememberMe !== 'boolean' || !response || typeof response !== 'object' || typeof response.id !== 'string') {
         res.status(400).json({ code: 'INVALID_MFA_REQUEST' });
         return;
     }
@@ -68,7 +68,7 @@ router.post('/mfa/verify', requireClientOrigin, parseAuthJson, async (req, res) 
     const release = await reserveAuthAttempt(req, res, 'mfa', token);
     if (!release) return;
     try {
-        const result = await finishPasskeyChallenge(token, response, sessionWithCsrf(req));
+        const result = await finishPasskeyChallenge(token, response, sessionWithCsrf(req), rememberMe);
         if (!result) {
             res.status(401).json({ code: 'INVALID_MFA_RESPONSE' });
             return;
@@ -78,7 +78,7 @@ router.post('/mfa/verify', requireClientOrigin, parseAuthJson, async (req, res) 
         if (previousToken) {
             await revokeSession(previousToken);
         }
-        res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs });
+        res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs(result.rememberMe) });
         sendCsrfToken(res, result.token);
         res.json(result.account);
     } catch {
@@ -277,7 +277,7 @@ router.post('/reauthenticate', requireClientOrigin, requireSessionCsrf, parseAut
                 });
                 return;
             }
-            res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs });
+            res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs(result.rememberMe) });
             sendCsrfToken(res, result.token);
             res.sendStatus(204);
         } finally {

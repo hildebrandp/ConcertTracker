@@ -1,9 +1,9 @@
 <template>
   <details class="section optional-fields">
-    <summary>Ticket price, rating and notes</summary>
+    <summary>{{ t('Ticket price, rating and notes') }}</summary>
     <div class="grid">
       <div class="field">
-        <label for="event-ticket">Ticket price</label>
+        <label for="event-ticket">{{ t('Ticket price') }}</label>
         <input
           id="event-ticket"
           v-model.trim="eventTicketPriceModel"
@@ -17,11 +17,11 @@
         />
       </div>
       <div class="field">
-        <label for="event-rating">Rating</label>
+        <label for="event-rating">{{ t('Rating') }}</label>
         <div
           class="star-rating"
           role="radiogroup"
-          aria-label="Event rating"
+          :aria-label="t('Event rating')"
           @mouseleave="setEventHover(null)"
         >
           <span v-for="star in 5" :key="star" class="star">
@@ -31,33 +31,34 @@
             <button
               type="button"
               class="half left"
-              :aria-label="`Set rating to ${star * 2 - 1}`"
+              :aria-label="t('Set rating to {rating}', { rating: star * 2 - 1 })"
               @click="setEventRating(star * 2 - 1)"
               @mouseenter="setEventHover(star * 2 - 1)"
             ></button>
             <button
               type="button"
               class="half right"
-              :aria-label="`Set rating to ${star * 2}`"
+              :aria-label="t('Set rating to {rating}', { rating: star * 2 })"
               @click="setEventRating(star * 2)"
               @mouseenter="setEventHover(star * 2)"
             ></button>
           </span>
           <button type="button" class="star-clear" @click="setEventRating(0)">
-            Clear
+            {{ t('Clear') }}
           </button>
         </div>
-        <div class="rating-hint">0-10 (half stars)</div>
+        <div class="rating-hint">{{ t('0-10 (half stars)') }}</div>
       </div>
     </div>
     <div class="field">
-      <label for="event-notes">Notes</label>
+      <label for="event-notes">{{ t('Notes') }}</label>
       <textarea id="event-notes" v-model.trim="eventNotesModel" rows="2" class="event-notes" />
     </div>
   </details>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 
 const props = defineProps<{

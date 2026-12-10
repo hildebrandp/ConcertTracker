@@ -3,13 +3,13 @@
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-header">
         <div class="title">
-          <div class="name">{{ band?.name ?? "Band details" }}</div>
+          <div class="name">{{ band?.name ?? t('Band details') }}</div>
         </div>
-        <button class="close" type="button" @click="$emit('close')">Close</button>
+        <button class="close" type="button" @click="$emit('close')">{{ t('Close') }}</button>
       </div>
 
       <div class="modal-body">
-        <div v-if="!band" class="muted">Loading...</div>
+        <div v-if="!band" class="muted">{{ t('Loading...') }}</div>
         <div v-else>
           <BandDetailsDisplay
             v-if="!isEditing"
@@ -27,7 +27,7 @@
         </div>
 
         <div v-if="error" class="error">
-          {{ error }}
+          {{ t(error) }}
         </div>
 
         <div class="modal-footer">
@@ -38,7 +38,7 @@
             :disabled="!band"
             @click="$emit('delete-band')"
           >
-            Delete band
+            {{ t('Delete band') }}
           </button>
           <button
             v-if="!isEditing"
@@ -47,14 +47,14 @@
             :disabled="!band"
             @click="isEditing = true"
           >
-            Update band
+            {{ t('Update band') }}
           </button>
           <template v-else>
             <button type="button" class="ghost" @click="isEditing = false">
-              Cancel
+              {{ t('Cancel') }}
             </button>
             <button type="button" class="primary" :disabled="saving || !form.name.trim()" @click="submit">
-              {{ saving ? "Saving..." : "Save changes" }}
+              {{ saving ? t('Saving...') : t('Save changes') }}
             </button>
           </template>
         </div>
@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import { computed, reactive, ref, watch } from "vue";
 import type {
   ConcertBandDetailsDto,

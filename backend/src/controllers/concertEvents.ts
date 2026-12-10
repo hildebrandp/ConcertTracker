@@ -232,7 +232,10 @@ export const get_AllConcertEvents = async (req: Request, res: Response) => {
     let connection;
     try {
         connection = await getConcertConnection(res);
-        const rows = await connection.query(`SELECT * FROM ${table_name_ConcertEvents} WHERE user_id = @concert_owner`);
+        const rows = await connection.query(
+            `SELECT *, CAST(datetime AS CHAR) AS datetime_local
+             FROM ${table_name_ConcertEvents} WHERE user_id = @concert_owner`,
+        );
         console.debug(`-> Return elements [ ${rows.length} ]`);
         res.json(rows);
     } catch (error) {

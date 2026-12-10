@@ -4,6 +4,22 @@ ConcertTracker is a personal concert journal you can use in your browser. Log sh
 
 The dashboard shows your most recent and upcoming concerts. Searchable lists help you find past entries, bands, performances, venues, and companions. The dashboard also tracks concert attendance, performances, and ticket spending for the current year and across all years.
 
+Choose English or German from the account menu under **General settings → Language**. The language changes immediately and is saved in the current browser.
+
+**General settings → System information** shows the installed frontend and backend versions and checks Docker Hub for newer stable version tags. Administrators also see the estimated size of the MariaDB tables and indexes. The check runs on the backend and requires access to the public Docker Hub tag API.
+
+## Import concerts from a calendar
+
+Open **General settings → Import calendar (.ics)**, choose an iCalendar file, and select the events to add. Check the dates and start times in the preview and match each location to an existing venue or create a new venue. Calendar descriptions can be included as notes. The file is read in the browser, and only the selected concerts and venue information are sent to the backend.
+
+Calendar times specified with a local timezone keep their wall time. UTC times are shown in the browser's local timezone. All-day events need a start time before importing. Recurring and cancelled events are skipped.
+
+## Look up live setlists
+
+Choose **Search setlist.fm** beside a performance in the concert details. ConcertTracker searches with the band name and concert date and prioritizes matching venues and cities. Choose the correct show if several results are returned. The live song list includes a source link. Setlists you enter in ConcertTracker remain visible under each performance and are saved with your data. Live results stay in the search dialog and are fetched again when reopened.
+
+For a non-commercial installation, obtain your own API key from setlist.fm and set `SETLIST_FM_API_KEY` in the backend environment. With either Docker Compose configuration, put it in the Compose `.env` file and recreate the backend container so it receives the new variable. Keep the key server-side. [setlist.fm API documentation](https://api.setlist.fm/docs/1.0/index.html) · [setlist.fm terms](https://www.setlist.fm/help/terms)
+
 ## Back up and restore your data
 
 In **Settings**, select **Export Database** to download a JSON backup of the instance. It includes concerts, bands, performances, venues, setlists, companions, and their relationships.
@@ -182,10 +198,19 @@ Run the following from the project root to build and publish images for Linux on
 ```bash
 docker login
 
-docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_backend:latest --push ./backend
+backend_version=$(node -p "require('./backend/package.json').version")
+frontend_version=$(node -p "require('./frontend/package.json').version")
 
-docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_frontend:latest --push ./frontend
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t schisskiss/concerttracker_backend:latest \
+  -t "schisskiss/concerttracker_backend:$backend_version" --push ./backend
+
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t schisskiss/concerttracker_frontend:latest \
+  -t "schisskiss/concerttracker_frontend:$frontend_version" --push ./frontend
 ```
+
+Bump the corresponding package version for each new release. The version tags let installations detect updates, while Compose continues to pull `latest` by default.
 
 On an existing Compose installation, pull the updated images and restart the services. Compose reuses the existing database volume.
 

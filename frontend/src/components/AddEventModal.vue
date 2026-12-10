@@ -2,18 +2,18 @@
   <div v-if="open" class="backdrop" @click.self="$emit('close')">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="event-form-title">
       <div class="modal-header">
-        <div id="event-form-title" class="title">{{ isUpdate ? "Update concert event" : "Add concert event" }}</div>
-        <button class="close" type="button" @click="$emit('close')">Close</button>
+        <div id="event-form-title" class="title">{{ isUpdate ? t('Update concert event') : t('Add concert event') }}</div>
+        <button class="close" type="button" @click="$emit('close')">{{ t('Close') }}</button>
       </div>
 
       <form class="modal-body" @submit.prevent="save" @invalid.capture="revealInvalidField">
         <div class="section grid">
           <div class="field">
-            <label for="event-datetime">Date &amp; time <span class="required">*</span></label>
+            <label for="event-datetime">{{ t('Date & time') }} <span class="required">*</span></label>
             <input id="event-datetime" v-model="eventDatetime" type="datetime-local" required />
           </div>
           <div class="field">
-            <label for="event-name">Event name <span class="required">*</span></label>
+            <label for="event-name">{{ t('Event name') }} <span class="required">*</span></label>
             <input id="event-name" v-model.trim="eventName" type="text" required />
           </div>
         </div>
@@ -22,8 +22,9 @@
           v-model:useNewVenue="useNewVenue"
           v-model:venueQuery="venueQuery"
           v-model:venueHoverRating="venueHoverRating"
-          :venue-matches="venueMatches"
-          :selected-venue-name="selectedVenueName"
+          :venues="venues"
+          :selected-venue-id="selectedVenueId"
+          :lookup-ready="lookupReady"
           :venue-form="venueForm"
           :venue-type-options="venueTypeOptions"
           @select-venue="selectVenue"
@@ -31,97 +32,84 @@
         />
 
         <div class="section">
-          <div class="section-title">Bands</div>
+          <div class="section-title">{{ t('Bands') }}</div>
 
           <div v-for="(band, index) in bandEntries" :key="band.localId" class="band-entry">
+            <label :for="`event-band-${band.localId}`">{{ t('Band') }}</label>
             <div class="band-header">
               <div class="field">
-                <label :for="`event-band-${band.localId}`">Band</label>
-                <div v-if="band.mode === 'existing'" class="inline-input">
+                <ExistingEntrySearch
+                  v-if="band.mode === 'existing'"
+                  :id="`event-band-${band.localId}`"
+                  v-model:query="band.query"
+                  :entries="bands"
+                  :selected-id="band.selectedBandId"
+                  :ready="lookupReady"
+                  :placeholder="t('Search band...')"
+                  :results-label="t('Matching bands')"
+                  :clear-label="t('Clear band search')"
+                  :create-label="band.query.trim() ? t('Create band “{name}”', { name: band.query.trim() }) : t('Create new band')"
+                  :describe="describeBand"
+                  @select="selectBand(band, $event)"
+                  @change="band.selectedBandId = null"
+                  @create="toggleBandMode(band)"
+                />
+                <template v-else>
                   <input
                     :id="`event-band-${band.localId}`"
-                    v-model.trim="band.query"
-                    :aria-invalid="noBandMatches(band) || undefined"
-                    :aria-describedby="noBandMatches(band) ? `event-band-help-${band.localId}` : undefined"
+                    v-model.trim="band.newBand.name"
                     type="text"
-                    placeholder="Search band..."
-                    @input="clearSelectedBand(band)"
+                    :placeholder="t('Band name')"
+                    class="band-name-input"
+                    required
                   />
-                  <button
-                    v-if="band.query"
-                    type="button"
-                    class="clear-button"
-                    @click="band.query = ''; clearSelectedBand(band)"
-                    aria-label="Clear band search"
-                  >
-                    &times;
+                  <button type="button" class="lookup-action" @click="toggleBandMode(band)">
+                    {{ t('Use existing band') }}
                   </button>
-                </div>
-                <input
-                  v-else
-                  :id="`event-band-${band.localId}`"
-                  v-model.trim="band.newBand.name"
-                  type="text"
-                  placeholder="Band name"
-                  class="band-name-input"
-                  required
-                />
-                <div v-if="band.mode === 'existing' && !band.selectedBandId && bandMatches(band).length" class="suggestions">
-                  <button
-                    v-for="match in bandMatches(band)"
-                    :key="match.id"
-                    type="button"
-                    class="suggestion"
-                    @click="selectBand(band, match)"
-                  >
-                    {{ match.name }}
-                  </button>
-                </div>
-                <p v-if="noBandMatches(band)" :id="`event-band-help-${band.localId}`" class="field-error">
-                  No matching band. Check the spelling or create a new band.
-                </p>
-                <button v-if="band.mode === 'new' || !band.selectedBandId" type="button"
-                  class="lookup-action" @click="toggleBandMode(band)">
-                  {{ band.mode === "existing" ? "Create new band" : "Use existing band" }}
-                </button>
+                </template>
               </div>
-              <label class="band-flag">
-                <input v-model="band.mainAct" type="checkbox" />
-                Main act
-              </label>
               <div class="band-actions">
                 <button
                   type="button"
-                  class="ghost"
+                  class="band-action band-main-act"
+                  :aria-pressed="band.mainAct"
+                  @click="band.mainAct = !band.mainAct"
+                >
+                  <span class="band-main-act-check" aria-hidden="true">✓</span>
+                  {{ t('Main act') }}
+                </button>
+                <button
+                  type="button"
+                  class="band-action"
                   v-if="bandEntries.length > 1"
                   :disabled="index === 0"
                   @click="moveBandUp(index)"
                 >
-                  Move up
+                  {{ t('Move up') }}
                 </button>
                 <button
                   type="button"
-                  class="ghost"
+                  class="band-action"
                   v-if="bandEntries.length > 1"
                   :disabled="index === bandEntries.length - 1"
                   @click="moveBandDown(index)"
                 >
-                  Move down
+                  {{ t('Move down') }}
                 </button>
-                <button type="button" class="ghost" @click="removeBand(index)">
-                  Remove
+                <button type="button" class="band-action band-remove" @click="removeBand(index)">
+                  {{ t('Remove') }}
                 </button>
               </div>
             </div>
 
             <details class="optional-fields">
-              <summary>Performance and band details</summary>
+              <summary>{{ t('Performance and band details') }}</summary>
               <div class="field band-rating">
-                <label>Performance rating</label>
+                <label>{{ t('Performance rating') }}</label>
                 <div
                   class="star-rating"
                   role="radiogroup"
-                  aria-label="Event band rating"
+                  :aria-label="t('Event band rating')"
                   @mouseleave="clearBandHover(band)"
                 >
                   <span v-for="star in 5" :key="star" class="star">
@@ -131,28 +119,28 @@
                     <button
                       type="button"
                       class="half left"
-                      :aria-label="`Set rating to ${star * 2 - 1}`"
+                      :aria-label="t('Set rating to {rating}', { rating: star * 2 - 1 })"
                       @click="setBandRating(band, star * 2 - 1)"
                       @mouseenter="setBandHover(band, star * 2 - 1)"
                     ></button>
                     <button
                       type="button"
                       class="half right"
-                      :aria-label="`Set rating to ${star * 2}`"
+                      :aria-label="t('Set rating to {rating}', { rating: star * 2 })"
                       @click="setBandRating(band, star * 2)"
                       @mouseenter="setBandHover(band, star * 2)"
                     ></button>
                   </span>
                   <button type="button" class="star-clear" @click="setBandRating(band, 0)">
-                    Clear
+                    {{ t('Clear') }}
                   </button>
                 </div>
-                <div class="rating-hint">0-10 (half stars)</div>
+                <div class="rating-hint">{{ t('0-10 (half stars)') }}</div>
               </div>
 
               <div v-if="band.mode === 'new'" class="grid">
                 <div class="field">
-                  <label>Genre</label>
+                  <label>{{ t('Genre') }}</label>
                   <input
                     v-model.trim="band.newBand.genre"
                     type="text"
@@ -161,7 +149,7 @@
                   />
                 </div>
                 <div class="field">
-                  <label>Origin country</label>
+                  <label>{{ t('Origin country') }}</label>
                   <input
                     v-model.trim="band.newBand.origin_country"
                     type="text"
@@ -171,16 +159,16 @@
                 </div>
                 <div class="grid band-row full-row">
                   <div class="field">
-                    <label>Plex Link</label>
+                    <label>{{ t('Plex Link') }}</label>
                     <input v-model.trim="band.newBand.link" type="text" class="band-input" />
                   </div>
                   <div class="field">
-                    <label>Website</label>
+                    <label>{{ t('Website') }}</label>
                     <input v-model.trim="band.newBand.website" type="text" class="band-input" />
                   </div>
                 </div>
                 <div class="field full-row">
-                  <label>Notes</label>
+                  <label>{{ t('Notes') }}</label>
                   <textarea
                     v-model.trim="band.newBand.notes"
                     rows="2"
@@ -192,7 +180,7 @@
           </div>
 
           <button type="button" class="secondary" @click="addBand">
-            {{ bandEntries.length ? "Add another band" : "Add band" }}
+            {{ bandEntries.length ? t('Add another band') : t('Add band') }}
           </button>
         </div>
 
@@ -204,19 +192,19 @@
         />
 
         <div v-if="loadError" class="error">
-          {{ loadError }}
+          {{ t(loadError) }}
         </div>
         <div v-if="loadEventError" class="error">
-          {{ loadEventError }}
+          {{ t(loadEventError) }}
         </div>
         <div v-if="error" class="error" role="alert">
-          {{ error }}
+          {{ t(error) }}
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="ghost" @click="$emit('close')">Cancel</button>
+          <button type="button" class="ghost" @click="$emit('close')">{{ t('Cancel') }}</button>
           <button type="submit" class="primary" :disabled="saving">
-            {{ saving ? "Saving..." : isUpdate ? "Update event" : "Create event" }}
+            {{ saving ? t('Saving...') : isUpdate ? t('Update event') : t('Create event') }}
           </button>
         </div>
 
@@ -232,8 +220,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { t } from "../i18n";
+import { computed, nextTick, ref, watch } from "vue";
 import EventSection from "./event-modal/EventSection.vue";
+import ExistingEntrySearch from "./event-modal/ExistingEntrySearch.vue";
 import VenueSection from "./event-modal/VenueSection.vue";
 import type {
   ConcertBandDto,
@@ -264,8 +254,8 @@ const emit = defineEmits<{
 
 const venues = ref<ConcertVenueDto[]>([]);
 const bands = ref<ConcertBandDto[]>([]);
-const loaded = ref(false);
 const loading = ref(false);
+const lookupReady = computed(() => !loading.value && !loadError.value);
 const loadError = ref<string | null>(null);
 const loadEventError = ref<string | null>(null);
 const isUpdate = computed(() => props.mode === "update");
@@ -281,7 +271,6 @@ const bandHoverRatings = ref<Record<number, number | null>>({});
 
 const venueQuery = ref("");
 const selectedVenueId = ref<number | null>(null);
-const selectedVenueName = ref("");
 const useNewVenue = ref(false);
 
 const venueForm = ref({
@@ -334,7 +323,6 @@ type BandEntry = {
   mode: "existing" | "new";
   query: string;
   selectedBandId: number | null;
-  selectedBandName: string;
   mainAct: boolean;
   eventRating: string;
   newBand: {
@@ -354,18 +342,10 @@ const bandEntries = ref<BandEntry[]>([createBandEntry()]);
 const saving = ref(false);
 const error = ref<string | null>(null);
 
-const venueMatches = computed(() => {
-  const q = venueQuery.value.trim().toLowerCase();
-  if (!q) return [];
-  return venues.value
-    .filter((venue) => venue.name.toLowerCase().includes(q))
-    .slice(0, 6);
-});
-
 const bandGenreOptions = computed(() => {
   const unique = new Map<string, string>();
   for (const band of bands.value) {
-    const raw = toText((band as any).genre).trim();
+    const raw = toText(band.genre).trim();
     if (!raw) continue;
     const key = raw.toLowerCase();
     if (!unique.has(key)) {
@@ -378,7 +358,7 @@ const bandGenreOptions = computed(() => {
 const bandOriginOptions = computed(() => {
   const unique = new Map<string, string>();
   for (const band of bands.value) {
-    const raw = toText((band as any).origin_country).trim();
+    const raw = toText(band.origin_country).trim();
     if (!raw) continue;
     const key = raw.toLowerCase();
     if (!unique.has(key)) {
@@ -404,10 +384,6 @@ watch(
 );
 
 async function ensureLookups() {
-  if (loaded.value || loading.value) {
-    return;
-  }
-
   loading.value = true;
   loadError.value = null;
 
@@ -418,7 +394,6 @@ async function ensureLookups() {
     ]);
     venues.value = venueList;
     bands.value = bandList;
-    loaded.value = true;
   } catch (e: any) {
     loadError.value = e?.message ?? "Failed to load venues and bands.";
   } finally {
@@ -448,7 +423,6 @@ async function loadEventForEdit(eventId: number) {
 
     selectedVenueId.value = event.venue_id ?? null;
     const existingVenue = venues.value.find((venue) => venue.id === event.venue_id);
-    selectedVenueName.value = existingVenue?.name ?? "";
     venueQuery.value = existingVenue?.name ?? "";
 
     useNewVenue.value = false;
@@ -468,7 +442,6 @@ async function loadEventForEdit(eventId: number) {
         entry.mode = "existing";
         entry.query = band.band_name ?? "";
         entry.selectedBandId = band.band_id ?? null;
-        entry.selectedBandName = band.band_name ?? "";
         entry.mainAct = Boolean(band.mainAct);
         entry.eventRating = band.rating !== null && band.rating !== undefined
           ? String(band.rating)
@@ -497,7 +470,6 @@ function resetForm() {
   eventTicketPrice.value = "";
   venueQuery.value = "";
   selectedVenueId.value = null;
-  selectedVenueName.value = "";
   useNewVenue.value = false;
   venueForm.value = {
     name: "",
@@ -527,7 +499,6 @@ function createBandEntry(): BandEntry {
     mode: "existing",
     query: "",
     selectedBandId: null,
-    selectedBandName: "",
     mainAct: false,
     eventRating: "",
     newBand: {
@@ -561,56 +532,34 @@ function moveBandDown(index: number) {
   [entries[index], entries[index + 1]] = [entries[index + 1], entries[index]];
 }
 
-function toggleBandMode(entry: BandEntry) {
-  const nextMode = entry.mode === "existing" ? "new" : "existing";
-  const preservedName = entry.mode === "existing" ? entry.query.trim() : "";
-  entry.mode = nextMode;
-  entry.selectedBandId = null;
-  entry.selectedBandName = "";
-  entry.query = "";
-  entry.newBand = {
-    name: preservedName,
-    genre: "",
-    origin_country: "",
-    notes: "",
-    link: "",
-    website: "",
-  };
+async function toggleBandMode(entry: BandEntry) {
+  if (entry.mode === "existing") {
+    entry.newBand.name = entry.query.trim();
+    entry.mode = "new";
+  } else {
+    entry.query = entry.newBand.name;
+    entry.mode = "existing";
+  }
+  await nextTick();
+  document.getElementById(`event-band-${entry.localId}`)?.focus();
 }
 
-function bandMatches(entry: BandEntry) {
-  const q = entry.query.trim().toLowerCase();
-  if (!q) return [];
-  return bands.value
-    .filter((band) => band.name.toLowerCase().includes(q))
-    .slice(0, 6);
-}
-
-function noBandMatches(entry: BandEntry) {
-  return entry.mode === "existing" && Boolean(entry.query) &&
-    !entry.selectedBandId && !loading.value && !loadError.value && bandMatches(entry).length === 0;
+function describeBand(band: ConcertBandDto) {
+  return [band.genre, band.origin_country].filter(Boolean).join(" · ");
 }
 
 function selectBand(entry: BandEntry, band: ConcertBandDto) {
   entry.selectedBandId = band.id;
-  entry.selectedBandName = band.name;
   entry.query = band.name;
-}
-
-function clearSelectedBand(entry: BandEntry) {
-  entry.selectedBandId = null;
-  entry.selectedBandName = "";
 }
 
 function selectVenue(venue: ConcertVenueDto) {
   selectedVenueId.value = venue.id;
-  selectedVenueName.value = venue.name;
   venueQuery.value = venue.name;
 }
 
 function clearSelectedVenue() {
   selectedVenueId.value = null;
-  selectedVenueName.value = "";
 }
 
 function toSqlDatetime(value: string) {
@@ -635,10 +584,6 @@ function fromSqlDatetime(value: string) {
 function toText(value: unknown) {
   if (value === null || value === undefined) return "";
   return typeof value === "string" ? value : String(value);
-}
-
-function normalizeName(value: unknown) {
-  return toText(value).trim().toLowerCase();
 }
 
 function valueOrEmptyString(value: unknown) {
@@ -714,7 +659,7 @@ function validateForm() {
   } else if (!selectedVenueId.value) {
     return "Please select an existing venue or create a new one.";
   }
-  if (bandEntries.value.some((band) => band.mode === "existing" && band.query && !band.selectedBandId)) {
+  if (bandEntries.value.some((band) => band.mode === "existing" && band.query.trim() && !band.selectedBandId)) {
     return "Select a band from the suggestions or create it as a new band.";
   }
 
@@ -732,18 +677,6 @@ async function save() {
   saving.value = true;
 
   try {
-    if (useNewVenue.value && venueForm.value.name.trim()) {
-      const match = venues.value.find(
-        (venue) => normalizeName(venue.name) === normalizeName(venueForm.value.name)
-      );
-      if (match) {
-        useNewVenue.value = false;
-        selectedVenueId.value = match.id;
-        selectedVenueName.value = match.name;
-        venueQuery.value = match.name;
-      }
-    }
-
     const venuePayload: CreateConcertVenueDto | null = useNewVenue.value
       ? {
           name: venueForm.value.name.trim(),
@@ -795,23 +728,6 @@ async function save() {
           runningOrder += 1;
         }
       } else if (entry.newBand.name.trim()) {
-        const existingBand = bands.value.find(
-          (band) => normalizeName(band.name) === normalizeName(entry.newBand.name)
-        );
-        if (existingBand) {
-          entry.mode = "existing";
-          entry.selectedBandId = existingBand.id;
-          entry.selectedBandName = existingBand.name;
-          entry.query = existingBand.name;
-          bandsPayload.push({
-            bandId: existingBand.id,
-            mainAct: entry.mainAct,
-            runningOrder,
-            rating: numberOrUndefined(entry.eventRating),
-          });
-          runningOrder += 1;
-          continue;
-        }
         const bandPayload = {
           name: entry.newBand.name.trim(),
           genre: valueOrUndefined(entry.newBand.genre),
@@ -867,7 +783,6 @@ async function save() {
       emit("created");
     }
 
-    loaded.value = false;
     emit("close");
   } catch (e: any) {
     error.value = e?.message ?? "Failed to save event.";

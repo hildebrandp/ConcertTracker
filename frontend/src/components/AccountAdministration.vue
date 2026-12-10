@@ -1,47 +1,47 @@
 <template>
   <dialog ref="dialog" aria-labelledby="accounts-title" @close="emit('close')" @cancel.prevent="close">
     <header>
-      <h2 id="accounts-title">User management</h2>
-      <button type="button" class="secondary" :disabled="busy" @click="close">Close</button>
+      <h2 id="accounts-title">{{ t('User management') }}</h2>
+      <button type="button" class="secondary" :disabled="busy" @click="close">{{ t('Close') }}</button>
     </header>
 
     <form class="create-account" @submit.prevent="addAccount">
-      <label for="new-account-name">Username</label>
+      <label for="new-account-name">{{ t('Username') }}</label>
       <input id="new-account-name" v-model="loginName" autocomplete="off" autocapitalize="none" spellcheck="false"
         pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" maxlength="64" required :disabled="busy" />
-      <label for="new-account-role">Role</label>
+      <label for="new-account-role">{{ t('Role') }}</label>
       <select id="new-account-role" v-model="role" :disabled="busy">
-        <option value="user">User</option>
-        <option value="admin">Admin</option>
+        <option value="user">{{ t('User') }}</option>
+        <option value="admin">{{ t('Admin') }}</option>
       </select>
-      <button type="submit" class="primary" :disabled="busy">Add user</button>
+      <button type="submit" class="primary" :disabled="busy">{{ t('Add user') }}</button>
     </form>
 
-    <section v-if="link" class="issued-link" aria-label="Account link">
-      <label for="issued-account-link">{{ link.purpose === "activate" ? "Setup link" : "Password reset link" }} for {{ linkName }}</label>
+    <section v-if="link" class="issued-link" :aria-label="t('Account link')">
+      <label for="issued-account-link">{{ link.purpose === "activate" ? t('Setup link') : t('Password reset link') }} {{ t('for') }} {{ linkName }}</label>
       <input id="issued-account-link" ref="linkInput" :value="link.url" readonly @focus="linkInput?.select()" />
-      <p>Share this one-time link privately. It expires in {{ link.expiresInMinutes }} minutes.</p>
-      <button type="button" class="secondary" @click="copyLink">{{ copied ? "Copied" : "Copy link" }}</button>
+      <p>{{ t('Share this one-time link privately. It expires in {minutes} minutes.', { minutes: link.expiresInMinutes }) }}</p>
+      <button type="button" class="secondary" @click="copyLink">{{ copied ? t('Copied') : t('Copy link') }}</button>
     </section>
-    <p v-if="error" role="alert" class="admin-error">{{ error }}</p>
-    <p v-if="loading" role="status">Loading accounts…</p>
-    <button v-else-if="loadFailed" type="button" class="secondary" @click="reload">Try again</button>
+    <p v-if="error" role="alert" class="admin-error">{{ t(error) }}</p>
+    <p v-if="loading" role="status">{{ t('Loading accounts…') }}</p>
+    <button v-else-if="loadFailed" type="button" class="secondary" @click="reload">{{ t('Try again') }}</button>
 
     <ul class="accounts">
       <li v-for="user in accounts" :key="user.id" class="account-row">
         <div class="account-identity">
           <strong>{{ user.loginName }}</strong>
-          <span>{{ user.role === "admin" ? "Admin" : "User" }} · {{ labels[user.status] }}{{ user.id === currentAccount.id ? " · You" : "" }}</span>
+          <span>{{ user.role === "admin" ? t('Admin') : t('User') }} · {{ t(labels[user.status]) }}{{ user.id === currentAccount.id ? t(' · You') : "" }}</span>
         </div>
         <div v-if="user.id !== currentAccount.id" class="account-actions">
           <button type="button" :disabled="busy" @click="setRole(user)">
-            {{ user.role === "admin" ? "Make user" : "Make admin" }}
+            {{ user.role === "admin" ? t('Make user') : t('Make admin') }}
           </button>
           <button v-if="user.status !== 'disabled'" type="button" :disabled="busy" @click="issueLink(user)">
-            {{ user.status === "pending" ? "New setup link" : "Reset password" }}
+            {{ user.status === "pending" ? t('New setup link') : t('Reset password') }}
           </button>
           <button type="button" :disabled="busy" @click="setEnabled(user)">
-            {{ user.status === "disabled" ? "Reactivate" : "Deactivate" }}
+            {{ user.status === "disabled" ? t('Reactivate') : t('Deactivate') }}
           </button>
         </div>
       </li>
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import axios from "axios";
 import { onMounted, ref } from "vue";
 import { createAccount, createAccountLink, listAccounts, updateAccount, type AccountLink, type ManagedAccount } from "../api/accountAdminApi";
@@ -134,7 +135,7 @@ function addAccount() {
 
 function setRole(user: ManagedAccount) {
   const updatedRole = user.role === "admin" ? "user" : "admin";
-  if (!window.confirm(`Change the role for ${user.loginName} to ${updatedRole}?`)) return;
+  if (!window.confirm(t("Change the role for {name} to {role}?", { name: user.loginName, role: t(updatedRole === "admin" ? "Admin" : "User") }))) return;
   return perform(async () => {
     await updateAccount(user.id, { role: updatedRole });
     if (linkName.value === user.loginName) link.value = undefined;
@@ -144,7 +145,7 @@ function setRole(user: ManagedAccount) {
 
 function setEnabled(user: ManagedAccount) {
   const enabled = user.status === "disabled";
-  if (!enabled && !window.confirm(`Deactivate ${user.loginName} and sign them out?`)) return;
+  if (!enabled && !window.confirm(t("Deactivate {name} and sign them out?", { name: user.loginName }))) return;
   return perform(async () => {
     await updateAccount(user.id, { enabled });
     if (linkName.value === user.loginName) link.value = undefined;
@@ -153,7 +154,7 @@ function setEnabled(user: ManagedAccount) {
 }
 
 function issueLink(user: ManagedAccount) {
-  if (user.status === "active" && !window.confirm(`Create a reset link for ${user.loginName}? Share it only after verifying their identity.`)) return;
+  if (user.status === "active" && !window.confirm(t("Create a reset link for {name}? Share it only after verifying their identity.", { name: user.loginName }))) return;
   return perform(async () => showLink(await createAccountLink(user.id), user.loginName));
 }
 

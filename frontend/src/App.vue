@@ -1,10 +1,10 @@
 <template>
   <AccountLinkPage v-if="accountLinkToken" :token="accountLinkToken" @complete="onAccountLinkComplete" @cancel="closeAccountLink" />
   <main v-else-if="checkingSession || sessionError" class="session-status">
-    <p v-if="checkingSession" role="status">Checking your session…</p>
+    <p v-if="checkingSession" role="status">{{ t('Checking your session…') }}</p>
     <template v-else>
-      <p role="alert">{{ sessionError }}</p>
-      <button class="secondary" type="button" @click="checkSession">Try again</button>
+      <p role="alert">{{ t(sessionError) }}</p>
+      <button class="secondary" type="button" @click="checkSession">{{ t('Try again') }}</button>
     </template>
   </main>
   <SignInPage v-else-if="!account" :message="signInNotice" @authenticated="onAuthenticated" />
@@ -26,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "./i18n";
 import axios from "axios";
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentAccount, signOut, type Account } from "./api/authApi";

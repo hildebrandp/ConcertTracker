@@ -2,26 +2,26 @@
   <div class="all-concerts">
     <div class="all-header">
       <button class="secondary" type="button" @click="$emit('close')">
-        Back to dashboard
+        {{ t('Back to dashboard') }}
       </button>
-      <div v-if="loading" class="hint">Loading bands...</div>
+      <div v-if="loading" class="hint">{{ t('Loading bands...') }}</div>
     </div>
 
     <div class="filter-row">
-      <label class="filter-label" for="bands-search">Search</label>
+      <label class="filter-label" for="bands-search">{{ t('Search') }}</label>
       <div class="filter-input">
         <input
           id="bands-search"
           v-model.trim="searchModel"
           type="text"
-          placeholder="Filter by band name..."
+          :placeholder="t('Filter by band name...')"
         />
         <button
           v-if="searchModel"
           class="clear-button"
           type="button"
           @click="searchModel = ''"
-          aria-label="Clear search"
+          :aria-label="t('Clear search')"
         >
           &times;
         </button>
@@ -30,10 +30,10 @@
 
     <div class="pager">
       <div class="pager-group">
-        <label class="pager-label" for="band-page-size">Per page</label>
+        <label class="pager-label" for="band-page-size">{{ t('Per page') }}</label>
         <select id="band-page-size" v-model="pageSizeModel">
           <option v-for="option in pageSizeOptions" :key="option" :value="option">
-            {{ option }}
+            {{ typeof option === 'string' ? t(option) : option }}
           </option>
         </select>
       </div>
@@ -44,16 +44,16 @@
           :disabled="isAllPages || currentPage === 1"
           @click="$emit('prev-page')"
         >
-          Prev
+          {{ t('Prev') }}
         </button>
-        <div class="pager-meta">Page {{ currentPage }} of {{ totalPages }}</div>
+        <div class="pager-meta">{{ t('Page {page} of {total}', { page: currentPage, total: totalPages }) }}</div>
         <button
           class="secondary"
           type="button"
           :disabled="isAllPages || currentPage === totalPages"
           @click="$emit('next-page')"
         >
-          Next
+          {{ t('Next') }}
         </button>
       </div>
     </div>
@@ -67,12 +67,13 @@
     />
 
     <div v-if="error" class="error">
-      {{ error }}
+      {{ t(error) }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 import BandsTable from "../BandsTable.vue";
 import type { BandSummaryDto } from "../../api/types";

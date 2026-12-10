@@ -113,14 +113,14 @@ export async function finishTotpSetup(session: string, account: Account, code: s
             await connection.query(
                 'UPDATE UserSessions SET revoked_at = UTC_TIMESTAMP(6) WHERE user_id = ? AND revoked_at IS NULL', [account.id],
             );
-            const token = await createSession(connection, current, current.passwordHash, true);
+            const token = await createSession(connection, current, current.passwordHash, true, active.rememberMe);
             if (!token) throw new Error('Unable to create the TOTP-backed session.');
-            return token;
+            return { token, rememberMe: active.rememberMe };
         });
     } finally { await connection.release(); }
 }
 
-export async function verifyTotpChallenge(token: string, code: string, boundSession?: string, trustDevice = false) {
+export async function verifyTotpChallenge(token: string, code: string, boundSession?: string, trustDevice = false, rememberMe = false) {
     const connection = await getConnection();
     try {
         const tokenHash = passkeyDigest(token);
@@ -137,6 +137,7 @@ export async function verifyTotpChallenge(token: string, code: string, boundSess
                 if (!boundSession || !challenge.setup_session_hash.equals(sessionTokenHash(boundSession))) return undefined;
                 const current = await readSessionAccount(connection, boundSession, true);
                 if (current?.id !== account.id) return undefined;
+                rememberMe = current.rememberMe;
             } else if (challenge.confirmation_action) return undefined;
 
             const [credential] = await connection.query<Credential[]>(
@@ -148,7 +149,7 @@ export async function verifyTotpChallenge(token: string, code: string, boundSess
 
             await connection.query('UPDATE TotpCredentials SET last_counter = ? WHERE user_id = ?', [counter, account.id]);
             await connection.query('DELETE FROM AdminMfaChallenges WHERE token_hash = ?', [tokenHash]);
-            const session = await createSession(connection, account, account.passwordHash, true);
+            const session = await createSession(connection, account, account.passwordHash, true, rememberMe);
             if (!session) throw new Error('Unable to create the TOTP-backed session.');
 
             if (challenge.confirmation_action && challenge.setup_session_hash) {
@@ -164,12 +165,12 @@ export async function verifyTotpChallenge(token: string, code: string, boundSess
                     [sessionTokenHash(deviceToken), account.id],
                 );
             }
-            return { token: session, deviceToken, account: { id: account.id, loginName: account.loginName, role: account.role } };
+            return { token: session, deviceToken, rememberMe, account: { id: account.id, loginName: account.loginName, role: account.role } };
         });
     } finally { await connection.release(); }
 }
 
-export async function loginTrustedDevice(connection: PoolConnection, account: Account, passwordHash: string, deviceToken: string) {
+export async function loginTrustedDevice(connection: PoolConnection, account: Account, passwordHash: string, deviceToken: string, rememberMe: boolean) {
     return transaction(connection, async () => {
         const current = await lockAccount(connection, account.id);
         if (!current || current.passwordHash !== passwordHash || current.role !== account.role) return undefined;
@@ -180,7 +181,7 @@ export async function loginTrustedDevice(connection: PoolConnection, account: Ac
             [hash, account.id],
         );
         if (!device) return undefined;
-        return createSession(connection, current, passwordHash, true, hash);
+        return createSession(connection, current, passwordHash, true, rememberMe, hash);
     });
 }
 

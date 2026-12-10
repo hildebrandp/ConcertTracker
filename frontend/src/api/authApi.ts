@@ -24,9 +24,9 @@ export async function getCurrentAccount(): Promise<Account> {
   return data;
 }
 
-export async function signIn(loginName: string, password: string): Promise<LoginResult> {
+export async function signIn(loginName: string, password: string, rememberMe = false): Promise<LoginResult> {
   try {
-    const { data } = await http.post<Account>("/auth/login", { loginName, password });
+    const { data } = await http.post<Account>("/auth/login", { loginName, password, rememberMe });
     return { kind: "authenticated", account: data };
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 403) {
@@ -50,8 +50,9 @@ export async function changeInitialPassword(loginName: string, currentPassword: 
 export async function verifyPasskey(
   token: string,
   response: RegistrationResponseJSON | AuthenticationResponseJSON,
+  rememberMe = false,
 ): Promise<Account> {
-  const { data } = await http.post<Account>("/auth/mfa/verify", { token, response });
+  const { data } = await http.post<Account>("/auth/mfa/verify", { token, response, rememberMe });
   return data;
 }
 
@@ -109,8 +110,8 @@ export async function finishTotp(code: string) {
   await http.post("/auth/account/totp/confirm", { code });
 }
 
-export async function verifyTotp(token: string, code: string, trustDevice = false): Promise<Account> {
-  return (await http.post<Account>("/auth/mfa/totp", { token, code, trustDevice })).data;
+export async function verifyTotp(token: string, code: string, trustDevice = false, rememberMe = false): Promise<Account> {
+  return (await http.post<Account>("/auth/mfa/totp", { token, code, trustDevice, rememberMe })).data;
 }
 
 export async function revokeTrustedDevices(): Promise<{ requiresLogin: boolean }> {

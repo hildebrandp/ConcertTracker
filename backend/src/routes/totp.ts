@@ -41,29 +41,29 @@ router.post('/account/totp/confirm', requireClientOrigin, requireSessionCsrf, pa
         const release = await reserveAuthAttempt(req, res, 'mfa', `totp-setup:${account.id}`);
         if (!release) return;
         try {
-            const token = await finishTotpSetup(session, account, code);
-            if (!token) { res.status(401).json({ code: 'INVALID_TOTP' }); return; }
-            res.cookie(cookieName, token, { ...cookieOptions, maxAge: sessionDurationMs });
-            sendCsrfToken(res, token);
+            const result = await finishTotpSetup(session, account, code);
+            if (!result) { res.status(401).json({ code: 'INVALID_TOTP' }); return; }
+            res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs(result.rememberMe) });
+            sendCsrfToken(res, result.token);
             res.sendStatus(204);
         } finally { release(); }
     } catch { res.status(503).json({ code: 'AUTH_UNAVAILABLE' }); }
 });
 
 router.post('/mfa/totp', requireClientOrigin, parseAuthJson, async (req, res) => {
-    const { token, code, trustDevice = false } = req.body ?? {};
-    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || !validCode(code) || typeof trustDevice !== 'boolean') {
+    const { token, code, trustDevice = false, rememberMe = false } = req.body ?? {};
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token) || !validCode(code) || typeof trustDevice !== 'boolean' || typeof rememberMe !== 'boolean') {
         res.status(400).json({ code: 'INVALID_TOTP' });
         return;
     }
     const release = await reserveAuthAttempt(req, res, 'mfa', token);
     if (!release) return;
     try {
-        const result = await verifyTotpChallenge(token, code, sessionWithCsrf(req), trustDevice);
+        const result = await verifyTotpChallenge(token, code, sessionWithCsrf(req), trustDevice, rememberMe);
         if (!result) { res.status(401).json({ code: 'INVALID_TOTP' }); return; }
         const previous = sessionToken(req);
         if (previous) await revokeSession(previous);
-        res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs });
+        res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: sessionDurationMs(result.rememberMe) });
         if (result.deviceToken) {
             res.cookie(trustedDeviceCookieName, result.deviceToken, { ...cookieOptions, maxAge: trustedDeviceDurationMs });
         }

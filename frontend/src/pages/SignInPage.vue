@@ -5,79 +5,83 @@
         <img src="/concert-tracker-icon.svg" alt="" width="32" height="32" />
         <span>Concert-Tracker</span>
       </div>
-      <h1 id="sign-in-heading" ref="headingElement" tabindex="-1">{{ heading }}</h1>
+      <h1 id="sign-in-heading" ref="headingElement" tabindex="-1">{{ t(heading) }}</h1>
 
-      <p v-if="notice || message" role="status">{{ notice || message }}</p>
-      <p v-if="error" class="sign-in-error" role="alert">{{ error }}</p>
+      <p v-if="notice || message" role="status">{{ t(notice || message) }}</p>
+      <p v-if="error" class="sign-in-error" role="alert">{{ t(error) }}</p>
 
       <form v-if="step === 'login'" @submit.prevent="submitLogin">
-        <label for="login-name">Username</label>
+        <label for="login-name">{{ t('Username') }}</label>
         <input id="login-name" v-model="loginName" autocomplete="username" autocapitalize="none" spellcheck="false"
           maxlength="64" required :disabled="busy" />
-        <label for="login-password">Password</label>
+        <label for="login-password">{{ t('Password') }}</label>
         <input id="login-password" v-model="password" type="password" autocomplete="current-password"
           required :disabled="busy" />
-        <button class="primary" type="submit" :disabled="busy">{{ busy ? "Signing in…" : "Sign in" }}</button>
+        <label class="device-option">
+          <input v-model="rememberMe" type="checkbox" :disabled="busy" /> {{ t('Stay signed in for 7 days') }}
+        </label>
+        <button class="primary" type="submit" :disabled="busy">{{ busy ? t('Signing in…') : t('Sign in') }}</button>
       </form>
 
       <form v-else-if="step === 'password'" @submit.prevent="submitPasswordChange">
-        <p>Set a new password for <strong>{{ loginName }}</strong> before continuing.</p>
+        <p>{{ t('Set a new password for {name} before continuing.', { name: loginName }) }}</p>
         <input type="hidden" name="username" autocomplete="username" :value="loginName" />
-        <label for="initial-password">Current password</label>
+        <label for="initial-password">{{ t('Current password') }}</label>
         <input id="initial-password" v-model="password" type="password" autocomplete="current-password"
           required :disabled="busy" />
-        <label for="new-password">New password</label>
+        <label for="new-password">{{ t('New password') }}</label>
         <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password"
           minlength="15" aria-describedby="password-length" required :disabled="busy" />
-        <small id="password-length">Use at least 15 characters.</small>
-        <label for="confirm-password">Confirm new password</label>
+        <small id="password-length">{{ t('Use at least 15 characters.') }}</small>
+        <label for="confirm-password">{{ t('Confirm new password') }}</label>
         <input id="confirm-password" v-model="confirmation" type="password" autocomplete="new-password"
           required :disabled="busy" />
-        <button class="primary" type="submit" :disabled="busy">{{ busy ? "Saving…" : "Change password" }}</button>
+        <button class="primary" type="submit" :disabled="busy">{{ busy ? t('Saving…') : t('Change password') }}</button>
       </form>
 
       <form v-else-if="step === 'totp'" @submit.prevent="submitTotp">
-        <label for="signin-totp">Authenticator code</label>
+        <label for="signin-totp">{{ t('Authenticator code') }}</label>
         <input id="signin-totp" v-model="totpCode" inputmode="numeric" autocomplete="one-time-code"
           pattern="[0-9]{6}" maxlength="6" required :disabled="busy" />
         <label class="device-option">
-          <input v-model="trustDevice" type="checkbox" :disabled="busy" /> Trust this browser for 30 days
+          <input v-model="trustDevice" type="checkbox" :disabled="busy" /> {{ t('Trust this browser for 30 days') }}
         </label>
-        <button class="primary" type="submit" :disabled="busy">Verify code</button>
-        <button v-if="challenge?.purpose === 'authenticate'" class="secondary" type="button" :disabled="busy" @click="step = 'passkey'; error = ''">Use passkey</button>
-        <button class="secondary" type="button" :disabled="busy" @click="openRecovery">Use a recovery code</button>
+        <button class="primary" type="submit" :disabled="busy">{{ t('Verify code') }}</button>
+        <button v-if="challenge?.purpose === 'authenticate'" class="secondary" type="button" :disabled="busy" @click="step = 'passkey'; error = ''">{{ t('Use passkey') }}</button>
+        <button class="secondary" type="button" :disabled="busy" @click="openRecovery">{{ t('Use a recovery code') }}</button>
       </form>
 
       <form v-else-if="step === 'recovery'" @submit.prevent="submitRecoveryCode">
-        <p>Enter one of your saved recovery codes. You will need to register a replacement passkey before signing in.</p>
-        <label for="recovery-code">Recovery code</label>
+        <p>{{ t('Enter one of your saved recovery codes. You will need to register a replacement passkey before signing in.') }}</p>
+        <label for="recovery-code">{{ t('Recovery code') }}</label>
         <input id="recovery-code" v-model="recoveryCode" type="password" autocomplete="off" spellcheck="false"
           maxlength="70" required :disabled="busy" />
-        <button class="primary" type="submit" :disabled="busy">{{ busy ? "Checking…" : "Continue" }}</button>
+        <button class="primary" type="submit" :disabled="busy">{{ busy ? t('Checking…') : t('Continue') }}</button>
       </form>
 
       <div v-else class="passkey-controls">
-        <p v-if="replacingPasskey">Create a replacement passkey. This replaces your previous second factors and invalidates your recovery codes.</p>
+        <p v-if="replacingPasskey">{{ t('Create a replacement passkey. This replaces your previous second factors and invalidates your recovery codes.') }}</p>
         <p v-else>{{ challenge?.purpose === "register"
-          ? "Create a passkey for this account using your device or a security key."
-          : "Use the passkey registered for this account." }}</p>
+          ? t('Create a passkey for this account using your device or a security key.')
+          : t('Use the passkey registered for this account.') }}</p>
         <button class="primary" type="button" :disabled="busy" @click="submitPasskey">
-          {{ busy ? "Waiting for passkey…" : challenge?.purpose === "register" ? "Create passkey" : "Use passkey" }}
+          {{ busy ? t('Waiting for passkey…') : challenge?.purpose === "register" ? t('Create passkey') : t('Use passkey') }}
         </button>
         <button v-if="challenge?.purpose === 'authenticate' && challenge.totpAvailable" class="secondary" type="button"
-          :disabled="busy" @click="step = 'totp'; error = ''">Use an authenticator code</button>
+          :disabled="busy" @click="step = 'totp'; error = ''">{{ t('Use an authenticator code') }}</button>
         <button v-if="challenge?.purpose === 'authenticate'" class="secondary" type="button" :disabled="busy" @click="openRecovery">
-          Use a recovery code
+          {{ t('Use a recovery code') }}
         </button>
       </div>
       <button v-if="step !== 'login'" class="secondary back-button" type="button" :disabled="busy" @click="resetToLogin">
-        Back to sign in
+        {{ t('Back to sign in') }}
       </button>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import axios from "axios";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { computed, ref, shallowRef, watch } from "vue";
@@ -87,6 +91,7 @@ defineProps<{ message?: string }>();
 const emit = defineEmits<{ authenticated: [account: Account] }>();
 const loginName = ref("");
 const password = ref("");
+const rememberMe = ref(false);
 const newPassword = ref("");
 const confirmation = ref("");
 const busy = ref(false);
@@ -139,7 +144,7 @@ async function submitLogin() {
   error.value = "";
   notice.value = "";
   try {
-    const result = await signIn(loginName.value, password.value);
+    const result = await signIn(loginName.value, password.value, rememberMe.value);
     if (result.kind === "authenticated") {
       emit("authenticated", result.account);
     } else if (result.kind === "password-change") {
@@ -216,7 +221,7 @@ async function submitTotp() {
   busy.value = true;
   error.value = "";
   try {
-    emit("authenticated", await verifyTotp(pending.token, totpCode.value, trustDevice.value));
+    emit("authenticated", await verifyTotp(pending.token, totpCode.value, trustDevice.value, rememberMe.value));
   } catch (cause) {
     error.value = requestError(cause, "That code is invalid, already used or expired. Wait for a new code or sign in again.");
   } finally {
@@ -239,7 +244,7 @@ async function submitPasskey() {
     const response = pending.purpose === "register"
       ? await startRegistration({ optionsJSON: pending.options })
       : await startAuthentication({ optionsJSON: pending.options });
-    emit("authenticated", await verifyPasskey(pending.token, response));
+    emit("authenticated", await verifyPasskey(pending.token, response, rememberMe.value));
   } catch (cause) {
     if (axios.isAxiosError(cause)) {
       resetToLogin();

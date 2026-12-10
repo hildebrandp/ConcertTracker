@@ -1,11 +1,11 @@
 <template>
   <div v-if="venue" class="details">
     <div class="detail">
-      <div class="detail-label">Name</div>
+      <div class="detail-label">{{ t('Name') }}</div>
       <div class="detail-value">{{ venue.name || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Rating</div>
+      <div class="detail-label">{{ t('Rating') }}</div>
       <div class="detail-value rating-display">
         <span>{{ venue.rating ?? "-" }}</span>
         <div class="star-readonly" v-if="venue.rating !== null && venue.rating !== undefined">
@@ -21,19 +21,19 @@
       </div>
     </div>
     <div class="detail">
-      <div class="detail-label">Type</div>
-      <div class="detail-value">{{ venue.type || "-" }}</div>
+      <div class="detail-label">{{ t('Type') }}</div>
+      <div class="detail-value">{{ t(venue.type || "-") }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Indoor / Outdoor</div>
-      <div class="detail-value">{{ venue.indoor_outdoor || "-" }}</div>
+      <div class="detail-label">{{ t('Indoor / Outdoor') }}</div>
+      <div class="detail-value">{{ venue.indoor_outdoor ? t(indoorOutdoorLabels[venue.indoor_outdoor] ?? venue.indoor_outdoor) : "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Capacity</div>
+      <div class="detail-label">{{ t('Capacity') }}</div>
       <div class="detail-value">{{ venue.capacity ?? "-" }}</div>
     </div>
     <div class="detail full">
-      <div class="detail-label">Website</div>
+      <div class="detail-label">{{ t('Website') }}</div>
       <div class="detail-value">
         <a
           v-if="venue.website"
@@ -47,42 +47,45 @@
       </div>
     </div>
     <div class="detail full">
-      <div class="detail-label">Address</div>
+      <div class="detail-label">{{ t('Address') }}</div>
       <div class="detail-value">{{ venue.address || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">City</div>
+      <div class="detail-label">{{ t('City') }}</div>
       <div class="detail-value">{{ venue.city || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Postal code</div>
+      <div class="detail-label">{{ t('Postal code') }}</div>
       <div class="detail-value">{{ venue.postal_code ?? "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">State</div>
+      <div class="detail-label">{{ t('State') }}</div>
       <div class="detail-value">{{ venue.state || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Country</div>
+      <div class="detail-label">{{ t('Country') }}</div>
       <div class="detail-value">{{ venue.country || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Latitude</div>
+      <div class="detail-label">{{ t('Latitude') }}</div>
       <div class="detail-value">{{ venue.latitude || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Longitude</div>
+      <div class="detail-label">{{ t('Longitude') }}</div>
       <div class="detail-value">{{ venue.longitude || "-" }}</div>
     </div>
     <div class="detail full">
-      <div class="detail-label">Notes</div>
+      <div class="detail-label">{{ t('Notes') }}</div>
       <div class="detail-value">{{ venue.notes || "-" }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import type { ConcertVenueDetailsDto } from "../../api/types";
+
+const indoorOutdoorLabels: Record<string, string> = { indoor: "Indoor", outdoor: "Outdoor", mixed: "Mixed" };
 
 defineProps<{
   venue: ConcertVenueDetailsDto;

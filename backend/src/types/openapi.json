@@ -635,6 +635,11 @@
                   "password": {
                     "type": "string",
                     "format": "password"
+                  },
+                  "rememberMe": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opt in to a seven-day session. Carry this option through MFA sign-in. Session-bound confirmations retain the original session policy."
                   }
                 }
               }
@@ -745,6 +750,11 @@
                   "response": {
                     "type": "object",
                     "additionalProperties": true
+                  },
+                  "rememberMe": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opt in to a seven-day session. Carry this option through MFA sign-in. Session-bound confirmations retain the original session policy."
                   }
                 }
               }
@@ -2226,6 +2236,47 @@
         ]
       }
     },
+    "/eventBands/{id}/setlist-search": {
+      "get": {
+        "summary": "Search setlist.fm for a recorded performance",
+        "description": "Searches live using the signed-in user’s band and event date. The result is not persisted.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "The owned event-band ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching performances and their live song lists"
+          },
+          "400": {
+            "description": "Invalid performance ID"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "404": {
+            "description": "Performance not found"
+          },
+          "429": {
+            "description": "setlist.fm rate limit reached"
+          },
+          "502": {
+            "description": "setlist.fm could not be reached"
+          },
+          "503": {
+            "description": "Setlist search unavailable or not configured"
+          }
+        }
+      }
+    },
     "/eventBands/{id}": {
       "get": {
         "summary": "Get a Event-Band by ID",
@@ -2851,6 +2902,11 @@
                   "trustDevice": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "rememberMe": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opt in to a seven-day session. Carry this option through MFA sign-in. Session-bound confirmations retain the original session policy."
                   }
                 },
                 "required": [
@@ -2892,6 +2948,106 @@
             }
           }
         ]
+      }
+    },
+    "/settings/system": {
+      "get": {
+        "summary": "Read system information",
+        "description": "Returns the running backend version and, for administrators, the estimated size of tables and indexes in the application database.",
+        "responses": {
+          "200": {
+            "description": "System settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "backendVersion"
+                  ],
+                  "properties": {
+                    "backendVersion": {
+                      "type": "string"
+                    },
+                    "databaseSizeBytes": {
+                      "type": "number",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required"
+          }
+        }
+      }
+    },
+    "/settings/updates": {
+      "get": {
+        "summary": "Check for published versions",
+        "description": "Reads and caches the newest stable Docker Hub version tag for each image.",
+        "responses": {
+          "200": {
+            "description": "System settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "frontend",
+                    "backend"
+                  ],
+                  "properties": {
+                    "frontend": {
+                      "type": "object",
+                      "required": [
+                        "status"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "published",
+                            "unversioned",
+                            "unavailable"
+                          ]
+                        },
+                        "version": {
+                          "type": "string",
+                          "description": "Newest stable version when the status is published"
+                        }
+                      }
+                    },
+                    "backend": {
+                      "type": "object",
+                      "required": [
+                        "status"
+                      ],
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "published",
+                            "unversioned",
+                            "unavailable"
+                          ]
+                        },
+                        "version": {
+                          "type": "string",
+                          "description": "Newest stable version when the status is published"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required"
+          }
+        }
       }
     },
     "/admin/backup": {

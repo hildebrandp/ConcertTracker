@@ -2,26 +2,26 @@
   <div class="all-concerts">
     <div class="all-header">
       <button class="secondary" type="button" @click="$emit('close')">
-        Back to dashboard
+        {{ t('Back to dashboard') }}
       </button>
-      <div v-if="loading" class="hint">Loading participants...</div>
+      <div v-if="loading" class="hint">{{ t('Loading participants...') }}</div>
     </div>
 
     <div class="filter-row">
-      <label class="filter-label" for="participants-search">Search</label>
+      <label class="filter-label" for="participants-search">{{ t('Search') }}</label>
       <div class="filter-input">
         <input
           id="participants-search"
           v-model.trim="searchModel"
           type="text"
-          placeholder="Filter by participant name..."
+          :placeholder="t('Filter by participant name...')"
         />
         <button
           v-if="searchModel"
           class="clear-button"
           type="button"
           @click="searchModel = ''"
-          aria-label="Clear search"
+          :aria-label="t('Clear search')"
         >
           &times;
         </button>
@@ -37,12 +37,13 @@
     />
 
     <div v-if="error" class="error">
-      {{ error }}
+      {{ t(error) }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 import ParticipantsTable from "../ParticipantsTable.vue";
 import type { ParticipantSummaryDto } from "../../api/types";

@@ -1,8 +1,8 @@
 ﻿<template>
   <div class="table-card">
     <div class="table-header">
-      <h2>{{ title }}</h2>
-      <div class="hint">{{ hint }}</div>
+      <h2>{{ t(title) }}</h2>
+      <div class="hint">{{ t(hint) }}</div>
     </div>
 
     <table class="table">
@@ -10,7 +10,7 @@
         <tr>
           <th style="width: 160px" :aria-sort="ariaSort('date')">
             <button class="sort-button" type="button" @click="requestSort('date')">
-              Date
+              {{ t('Date') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("date") }}
               </span>
@@ -18,7 +18,7 @@
           </th>
           <th :aria-sort="ariaSort('band')">
             <button class="sort-button" type="button" @click="requestSort('band')">
-              Band
+              {{ t('Band') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("band") }}
               </span>
@@ -26,7 +26,7 @@
           </th>
           <th :aria-sort="ariaSort('event')">
             <button class="sort-button" type="button" @click="requestSort('event')">
-              Event
+              {{ t('Event') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("event") }}
               </span>
@@ -34,7 +34,7 @@
           </th>
           <th style="width: 200px" :aria-sort="ariaSort('venue')">
             <button class="sort-button" type="button" @click="requestSort('venue')">
-              Venue
+              {{ t('Venue') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("venue") }}
               </span>
@@ -42,7 +42,7 @@
           </th>
           <th style="width: 120px" :aria-sort="ariaSort('rating')">
             <button class="sort-button" type="button" @click="requestSort('rating')">
-              Rating
+              {{ t('Rating') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("rating") }}
               </span>
@@ -59,17 +59,17 @@
           tabindex="0"
           @click="$emit('select', entry.event_id)"
         >
-          <td data-label="Date">{{ formatDate(entry.date) }}</td>
-          <td data-label="Band" class="name">{{ entry.band_name }}</td>
-          <td data-label="Event">{{ entry.event_name ?? "-" }}</td>
-          <td data-label="Venue">{{ entry.venue_name ?? "-" }}</td>
-          <td data-label="Rating">
+          <td :data-label="t('Date')">{{ formatDate(entry.date) }}</td>
+          <td :data-label="t('Band')" class="name">{{ entry.band_name }}</td>
+          <td :data-label="t('Event')">{{ entry.event_name ?? "-" }}</td>
+          <td :data-label="t('Venue')">{{ entry.venue_name ?? "-" }}</td>
+          <td :data-label="t('Rating')">
             <span class="rating">{{ entry.rating ?? "-" }}</span>
           </td>
         </tr>
 
         <tr v-if="entries.length === 0">
-          <td colspan="5" class="empty">No bands found.</td>
+          <td colspan="5" class="empty">{{ t('No bands found.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDate, t } from "../i18n";
 import { toRefs } from "vue";
 import type { EventBandSummaryDto } from "../api/types";
 
@@ -116,9 +117,7 @@ function ariaSort(key: "date" | "band" | "event" | "venue" | "rating") {
   return sortDir.value === "asc" ? "ascending" : "descending";
 }
 
-function formatDate(iso: string) {
-  return iso.length >= 10 ? iso.slice(0, 10) : iso;
-}
+
 </script>
 
 <style scoped>

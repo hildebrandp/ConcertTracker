@@ -1,8 +1,8 @@
 <template>
   <div class="table-card">
     <div class="table-header">
-      <h2>{{ title }}</h2>
-      <div class="hint">{{ hint }}</div>
+      <h2>{{ t(title) }}</h2>
+      <div class="hint">{{ t(hint) }}</div>
     </div>
 
     <table class="table">
@@ -10,17 +10,17 @@
         <tr>
           <th :aria-sort="ariaSort('name')">
             <button class="sort-button" type="button" @click="requestSort('name')">
-              Name
+              {{ t('Name') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("name") }}
               </span>
             </button>
           </th>
-          <th style="width: 140px">Last attended</th>
-          <th>Last event</th>
+          <th style="width: 140px">{{ t('Last attended') }}</th>
+          <th>{{ t('Last event') }}</th>
           <th style="width: 120px" :aria-sort="ariaSort('count')">
             <button class="sort-button" type="button" @click="requestSort('count')">
-              Events
+              {{ t('Events') }}
               <span class="sort-indicator" aria-hidden="true">
                 {{ sortIndicator("count") }}
               </span>
@@ -37,14 +37,14 @@
           tabindex="0"
           @click="$emit('select', participant)"
         >
-          <td data-label="Name" class="name">{{ participant.name }}</td>
-          <td data-label="Last attended">{{ formatDate(participant.lastAttendDate) }}</td>
-          <td data-label="Last event">{{ participant.lastAttendEventName || "-" }}</td>
-          <td data-label="Events">{{ participant.eventCount }}</td>
+          <td :data-label="t('Name')" class="name">{{ participant.name }}</td>
+          <td :data-label="t('Last attended')">{{ formatDate(participant.lastAttendDate) }}</td>
+          <td :data-label="t('Last event')">{{ participant.lastAttendEventName || "-" }}</td>
+          <td :data-label="t('Events')">{{ participant.eventCount }}</td>
         </tr>
 
         <tr v-if="participants.length === 0">
-          <td colspan="4" class="empty">No participants found.</td>
+          <td colspan="4" class="empty">{{ t('No participants found.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -52,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatDate, t } from "../i18n";
 import { toRefs } from "vue";
 import type { ParticipantSummaryDto } from "../api/types";
 
@@ -91,10 +92,7 @@ function ariaSort(key: "name" | "count") {
   return sortDir.value === "asc" ? "ascending" : "descending";
 }
 
-function formatDate(iso?: string | null) {
-  if (!iso) return "-";
-  return iso.length >= 10 ? iso.slice(0, 10) : iso;
-}
+
 </script>
 
 <style scoped>

@@ -162,7 +162,7 @@ async function verifyCredential(
 }
 
 export async function finishPasskeyChallenge(
-    token: string, response: RegistrationResponseJSON | AuthenticationResponseJSON, setupSession?: string,
+    token: string, response: RegistrationResponseJSON | AuthenticationResponseJSON, setupSession?: string, rememberMe = false,
 ) {
     const connection = await getConnection();
     const tokenHash = passkeyDigest(token);
@@ -191,16 +191,14 @@ export async function finishPasskeyChallenge(
             if (challenge.setup_session_hash) {
                 const presentedHash = setupSession ? sessionTokenHash(setupSession) : undefined;
                 const isSameSession = presentedHash?.equals(challenge.setup_session_hash);
-                const [active] = isSameSession ? await connection.query<{ user_id: number }[]>(
-                    `SELECT user_id FROM UserSessions WHERE token_hash = ? AND user_id = ? AND authenticated_role = ?
-                     AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(6) AND idle_expires_at > UTC_TIMESTAMP(6)
-                     FOR UPDATE`,
-                    [presentedHash, currentAccount.id, currentAccount.role],
-                ) : [];
-                if (!active) {
+                const active = isSameSession && setupSession
+                    ? await readSessionAccount(connection, setupSession, true)
+                    : undefined;
+                if (active?.id !== currentAccount.id) {
                     await connection.commit();
                     return undefined;
                 }
+                rememberMe = active.rememberMe;
             }
 
             const existing = await getCredential(connection, currentAccount.id);
@@ -243,7 +241,7 @@ export async function finishPasskeyChallenge(
                 await connection.query('UPDATE Users SET must_enroll_passkey = FALSE WHERE id = ?', [currentAccount.id]);
             }
 
-            const session = await createSession(connection, currentAccount, currentAccount.passwordHash, true);
+            const session = await createSession(connection, currentAccount, currentAccount.passwordHash, true, rememberMe);
             if (!session) {
                 throw new Error('Session could not be created after passkey verification.');
             }
@@ -255,7 +253,7 @@ export async function finishPasskeyChallenge(
                 );
             }
             await connection.commit();
-            return { token: session, account: { id: currentAccount.id, loginName: currentAccount.loginName, role: currentAccount.role } };
+            return { token: session, rememberMe, account: { id: currentAccount.id, loginName: currentAccount.loginName, role: currentAccount.role } };
         } catch (error) {
             await connection.rollback();
             throw error;

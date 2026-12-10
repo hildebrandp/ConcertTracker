@@ -305,9 +305,14 @@ export async function getAllConcerts(): Promise<ConcertListItemDto[]> {
     return mockReturn(mockConcerts, 200);
   }
 
-  const res = await http.get<ConcertEventDto[]>("/concertEvents");
-  const sorted = [...res.data].sort((a, b) => b.datetime.localeCompare(a.datetime));
+  const events = await getConcertEvents();
+  const sorted = [...events].sort((a, b) => b.datetime.localeCompare(a.datetime));
   return mapConcertOverviewData(sorted);
+}
+
+export async function getConcertEvents(): Promise<ConcertEventDto[]> {
+  const { data } = await http.get<ConcertEventDto[]>("/concertEvents");
+  return data;
 }
 
 async function mapConcertOverviewData(
@@ -438,7 +443,7 @@ export async function getConcertEventById(concertId: number): Promise<ConcertEve
 
 export async function getConcertVenues(): Promise<ConcertVenueDto[]> {
   if (USE_MOCK) {
-    return mockReturn(mockVenues, 100);
+    return mockReturn(mockVenues.map((venue) => ({ ...venue, ...mockVenueDetailsById[venue.id] })), 100);
   }
 
   const res = await http.get<ConcertVenueDto[]>("/concertVenues");
@@ -448,7 +453,7 @@ export async function getConcertVenues(): Promise<ConcertVenueDto[]> {
 export async function getConcertBands(): Promise<ConcertBandDto[]> {
   if (USE_MOCK) {
     return mockReturn(
-      Object.values(mockBandDetailsById).map(({ id, name }) => ({ id, name })),
+      Object.values(mockBandDetailsById),
       100
     );
   }

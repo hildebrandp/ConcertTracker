@@ -1,7 +1,7 @@
 <template>
   <div class="details">
     <div class="detail">
-      <div class="detail-label">Rating</div>
+      <div class="detail-label">{{ t('Rating') }}</div>
       <div class="detail-value rating-display">
         <span>{{ band.rating ?? "-" }}</span>
         <div class="star-readonly" v-if="band.rating !== null && band.rating !== undefined">
@@ -17,15 +17,15 @@
       </div>
     </div>
     <div class="detail">
-      <div class="detail-label">Genre</div>
+      <div class="detail-label">{{ t('Genre') }}</div>
       <div class="detail-value">{{ band.genre || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Origin country</div>
+      <div class="detail-label">{{ t('Origin country') }}</div>
       <div class="detail-value">{{ band.origin_country || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Plex Link</div>
+      <div class="detail-label">{{ t('Plex Link') }}</div>
       <div class="detail-value">
         <a
           v-if="band.link"
@@ -39,7 +39,7 @@
       </div>
     </div>
     <div class="detail full">
-      <div class="detail-label">Website</div>
+      <div class="detail-label">{{ t('Website') }}</div>
       <div class="detail-value">
         <a
           v-if="band.website"
@@ -53,14 +53,14 @@
       </div>
     </div>
     <div class="detail full">
-      <div class="detail-label">Notes</div>
+      <div class="detail-label">{{ t('Notes') }}</div>
       <div class="detail-value">{{ band.notes || "-" }}</div>
     </div>
     <div class="detail">
-      <div class="detail-label">Seen live</div>
+      <div class="detail-label">{{ t('Seen live') }}</div>
       <div class="detail-value">
         <button type="button" class="link-button" :disabled="!seenCount" @click="$emit('show-acts')">
-          {{ seenCount }} time{{ seenCount === 1 ? "" : "s" }}
+          {{ t(seenCount === 1 ? '{count} time' : '{count} times', { count: seenCount }) }}
         </button>
       </div>
     </div>
@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import type { ConcertBandDetailsDto } from "../../api/types";
 
 defineProps<{

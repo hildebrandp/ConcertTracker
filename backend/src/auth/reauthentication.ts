@@ -26,7 +26,7 @@ export async function reauthenticate(token: string, account: Account, password: 
                 await connection.rollback();
                 return undefined;
             }
-            const renewed = await createSession(connection, current, user.password_hash);
+            const renewed = await createSession(connection, current, user.password_hash, false, current.rememberMe);
             if (!renewed) {
                 await connection.rollback();
                 return undefined;
@@ -37,7 +37,7 @@ export async function reauthenticate(token: string, account: Account, password: 
                 [sessionTokenHash(token)],
             );
             await connection.commit();
-            return { kind: 'confirmed', token: renewed } as const;
+            return { kind: 'confirmed', token: renewed, rememberMe: current.rememberMe } as const;
         } catch (error) {
             await connection.rollback();
             throw error;

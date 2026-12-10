@@ -15,6 +15,11 @@
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]) ([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)$",
       "description": "A SQL DATETIME in the format YYYY-MM-DD HH:MM:SS"
     },
+    "datetime_local": {
+      "type": "string",
+      "readOnly": true,
+      "description": "Unconverted SQL wall time, included in the event list"
+    },
     "venue_id": {
       "type": "integer",
       "description": "The ID of the Concert-Venue from 'ConcertVenues' table"

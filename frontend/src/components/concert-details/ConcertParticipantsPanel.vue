@@ -1,7 +1,7 @@
 <template>
   <div class="participants-panel">
     <div class="section">
-      <div class="section-title">Participated with</div>
+      <div class="section-title">{{ t('Participated with') }}</div>
       <ul v-if="details" class="list participants">
         <li v-for="p in details.participatedWith" :key="p.id" class="participant-item">
           <span>{{ p.displayName }}</span>
@@ -11,28 +11,28 @@
             :disabled="participantRemoving[p.id]"
             @click="$emit('remove-participant', p)"
           >
-            {{ participantRemoving[p.id] ? "Removing..." : "Remove" }}
+            {{ participantRemoving[p.id] ? t('Removing...') : t('Remove') }}
           </button>
         </li>
         <li v-if="details.participatedWith.length === 0" class="muted">
-          No participants recorded.
+          {{ t('No participants recorded.') }}
         </li>
       </ul>
-      <div v-else class="muted">Loading...</div>
+      <div v-else class="muted">{{ t('Loading...') }}</div>
 
       <form v-if="details" class="participant-form" @submit.prevent="$emit('add-participant')">
-        <label class="participant-label" for="participant-name">Add participant</label>
+        <label class="participant-label" for="participant-name">{{ t('Add participant') }}</label>
         <div class="participant-input">
           <input
             id="participant-name"
             v-model.trim="participantNameModel"
             list="participant-options"
             type="text"
-            placeholder="Start typing a name..."
+            :placeholder="t('Start typing a name...')"
             :disabled="participantAdding"
           />
           <button type="submit" class="secondary" :disabled="participantAdding">
-            {{ participantAdding ? "Adding..." : "Add" }}
+            {{ participantAdding ? t('Adding...') : t('Add') }}
           </button>
         </div>
         <datalist id="participant-options">
@@ -40,13 +40,14 @@
             {{ option.name }}
           </option>
         </datalist>
-        <div v-if="participantError" class="error-inline">{{ participantError }}</div>
+        <div v-if="participantError" class="error-inline">{{ t(participantError) }}</div>
       </form>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 import type { ConcertDetailsDto, ConcertParticipantDto } from "../../api/types";
 

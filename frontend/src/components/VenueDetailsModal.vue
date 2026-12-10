@@ -3,13 +3,13 @@
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-header">
         <div class="title">
-          <div class="name">{{ venue?.name ?? "Venue details" }}</div>
+          <div class="name">{{ venue?.name ?? t('Venue details') }}</div>
         </div>
-        <button class="close" type="button" @click="$emit('close')">Close</button>
+        <button class="close" type="button" @click="$emit('close')">{{ t('Close') }}</button>
       </div>
 
       <div class="modal-body">
-        <div v-if="!venue" class="muted">Loading...</div>
+        <div v-if="!venue" class="muted">{{ t('Loading...') }}</div>
         <div v-else>
           <VenueDetailsDisplay v-if="!isEditing" :venue="venue" />
           <VenueDetailsForm
@@ -23,7 +23,7 @@
         </div>
 
         <div v-if="error" class="error">
-          {{ error }}
+          {{ t(error) }}
         </div>
 
         <div v-if="canEdit" class="modal-footer">
@@ -34,7 +34,7 @@
             :disabled="!venue"
             @click="$emit('delete-venue')"
           >
-            Delete venue
+            {{ t('Delete venue') }}
           </button>
           <button
             v-if="!isEditing"
@@ -43,14 +43,14 @@
             :disabled="!venue"
             @click="isEditing = true"
           >
-            Update venue
+            {{ t('Update venue') }}
           </button>
           <template v-else>
             <button type="button" class="ghost" @click="isEditing = false">
-              Cancel
+              {{ t('Cancel') }}
             </button>
             <button type="button" class="primary" :disabled="saving || !form.name.trim()" @click="submit">
-              {{ saving ? "Saving..." : "Save changes" }}
+              {{ saving ? t('Saving...') : t('Save changes') }}
             </button>
           </template>
         </div>
@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import { reactive, ref, watch } from "vue";
 import type { ConcertVenueDetailsDto, CreateConcertVenueDto } from "../api/types";
 import VenueDetailsDisplay from "./venue-details/VenueDetailsDisplay.vue";

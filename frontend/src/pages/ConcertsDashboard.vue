@@ -6,88 +6,99 @@
           <img class="title-icon" src="/concert-tracker-icon.svg" alt="" />
           <h1>Concert-Tracker</h1>
         </button>
-        <div class="sub">Overview and recent activity</div>
+        <div class="sub">{{ t('Overview and recent activity') }}</div>
       </div>
       <div class="header-actions">
         <slot name="account-actions" :open-general-settings="openGeneralSettings" />
         <button class="primary" type="button" @click="openCreate">
-          Add event
+          {{ t('Add event') }}
         </button>
       </div>
     </header>
 
-    <nav class="dashboard-nav" aria-label="Concert library">
+    <nav class="dashboard-nav" :aria-label="t('Concert library')">
       <button
         v-for="item in dashboardNavigation"
         :key="item.view ?? 'overview'"
         type="button"
-        :aria-current="activeStatsView === item.view ? 'page' : undefined"
+        :aria-current="activeDashboardView === item.view ? 'page' : undefined"
         @click="item.open"
       >
-        {{ item.label }}
+        {{ t(item.label) }}
       </button>
     </nav>
 
     <div v-if="settingsOpen" class="settings-backdrop" @click.self="closeSettings">
       <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="general-settings-title">
         <div class="settings-header">
-          <h2 id="general-settings-title" class="settings-title">General settings</h2>
-          <button class="close" type="button" @click="closeSettings">Close</button>
+          <h2 id="general-settings-title" class="settings-title">{{ t('General settings') }}</h2>
+          <button class="close" type="button" @click="closeSettings">{{ t('Close') }}</button>
         </div>
         <div class="settings-body">
+          <div class="language-field">
+            <label for="app-language">{{ t('Language') }}</label>
+            <select id="app-language" :value="language" @change="changeLanguage">
+              <option value="en" lang="en">English</option>
+              <option value="de" lang="de">Deutsch</option>
+            </select>
+          </div>
+          <SystemSettings :show-database-size="canManageVenues" />
           <template v-if="databaseBackupAvailable">
+            <button class="secondary" type="button" :disabled="backupBusy" @click="openCalendarImport">
+              {{ t('Import calendar (.ics)') }}
+            </button>
             <button class="secondary" type="button" :disabled="backupBusy" @click="downloadBackup">
-              Export Database
+              {{ t('Export Database') }}
             </button>
             <button class="secondary" type="button" :disabled="backupBusy" @click="backupInput?.click()">
-              Import Database
+              {{ t('Import Database') }}
             </button>
             <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="selectBackup" />
             <fieldset v-if="backupFile" :disabled="backupBusy" class="backup-import">
-              <legend>How should this backup be imported?</legend>
+              <legend>{{ t('How should this backup be imported?') }}</legend>
               <p>{{ backupFile.name }}</p>
               <label>
                 <input v-model="importMode" type="radio" value="append" name="database-import-mode" />
-                Append a copy and keep existing data
+                {{ t('Append a copy and keep existing data') }}
               </label>
               <label>
                 <input v-model="importMode" type="radio" value="replace" name="database-import-mode" />
-                Replace my concert data with this backup
+                {{ t('Replace my concert data with this backup') }}
               </label>
               <button class="secondary" type="button" :disabled="!importMode" @click="requestBackupRestore">
-                Import selected backup
+                {{ t('Import selected backup') }}
               </button>
-              <button class="secondary" type="button" @click="resetBackupSelection">Cancel</button>
+              <button class="secondary" type="button" @click="resetBackupSelection">{{ t('Cancel') }}</button>
             </fieldset>
-            <p v-if="backupBusy" role="status">Processing backup…</p>
+            <p v-if="backupBusy" role="status">{{ t('Processing backup…') }}</p>
           </template>
-          <p v-if="backupError" role="alert">{{ backupError }}</p>
-          <p v-if="backupMessage" role="status">{{ backupMessage }}</p>
+          <p v-if="backupError" role="alert">{{ t(backupError) }}</p>
+          <p v-if="backupMessage" role="status">{{ t(backupMessage) }}</p>
           <button class="danger" type="button" :disabled="backupBusy" @click="sensitiveAction = 'clear_concerts'">
-            Delete my concert data
+            {{ t('Delete my concert data') }}
           </button>
         </div>
       </div>
     </div>
 
-    <div v-if="dashboardError || (!allConcertsOpen && allConcertsError)" class="load-error">
-      <p role="alert">{{ dashboardError ?? allConcertsError }}</p>
+    <div v-if="!statisticsOpen && (dashboardError || (!allConcertsOpen && allConcertsError))" class="load-error">
+      <p role="alert">{{ t(dashboardError ?? allConcertsError) }}</p>
       <button
         class="secondary"
         type="button"
         :disabled="dashboardLoading || allConcertsLoading"
         @click="refreshData"
       >
-        {{ dashboardLoading ? "Loading…" : "Try again" }}
+        {{ dashboardLoading ? t('Loading…') : t('Try again') }}
       </button>
     </div>
 
-    <div v-if="activeStatsView === null" class="dashboard-overview">
+    <div v-if="activeDashboardView === null" class="dashboard-overview">
       <section v-if="nextConcert" class="next-concert" aria-labelledby="next-concert-heading">
-        <h2 id="next-concert-heading">Next concert</h2>
+        <h2 id="next-concert-heading">{{ t('Next concert') }}</h2>
         <button type="button" class="next-concert-link" @click="openDetails(nextConcert.id)">
           <div class="next-date">
-            <time :datetime="nextConcert.date.slice(0, 10)">{{ formatConcertDate(nextConcert.date) }}</time>
+            <time :datetime="nextConcert.date.slice(0, 10)">{{ formatDate(nextConcert.date, true) }}</time>
           </div>
           <div class="next-info">
             <strong>{{ nextConcert.name }}</strong>
@@ -111,7 +122,7 @@
         :acts-this-year="actsThisYear"
         :ticket-total="ticketTotals.total"
         :ticket-this-year="ticketTotals.thisYear"
-        :active-view="activeStatsView"
+        :active-view="null"
         @show-all-concerts="openAllConcerts"
         @show-all-bands="openAllBands"
         @show-all-acts="openAllActs"
@@ -122,20 +133,32 @@
       <div class="dashboard-tables">
         <ConcertsTable
           :concerts="upcomingConcerts.slice(1, 11)"
-          :title="nextConcert ? 'More upcoming concerts' : 'Upcoming concerts'"
-          :empty-message="nextConcert ? 'No more upcoming concerts.' : 'No upcoming concerts planned.'"
+          :title="nextConcert ? t('More upcoming concerts') : t('Upcoming concerts')"
+          :empty-message="nextConcert ? t('No more upcoming concerts.') : t('No upcoming concerts planned.')"
           compact
           @select="openDetails"
         />
         <ConcertsTable
           :concerts="pastConcerts.slice(0, 10)"
-          title="Recently attended"
-          empty-message="No past concerts recorded."
+          :title="t('Recently attended')"
+          :empty-message="t('No past concerts recorded.')"
           compact
           @select="openDetails"
         />
       </div>
     </div>
+
+    <ConcertStatistics
+      v-else-if="statisticsOpen"
+      :concerts="allConcerts.filter((concert) => isPastOrToday(concert.date))"
+      :performances="allActs"
+      :loading="dashboardLoading || allConcertsLoading"
+      :error="dashboardError ?? allConcertsError"
+      :acts-loading="dashboardLoading || allActsLoading"
+      :acts-error="allActsError"
+      @select-concert="openDetails"
+      @retry="refreshData"
+    />
 
     <AllConcertsView
       v-else-if="allConcertsOpen"
@@ -289,20 +312,25 @@
       @updated="handleEventUpdated"
     />
 
+    <CalendarImportModal
+      v-if="calendarImportOpen"
+      @close="calendarImportOpen = false"
+      @imported="refreshData"
+    />
+
     <ConfirmSensitiveAction v-if="sensitiveAction" :action="sensitiveAction"
       @cancel="sensitiveAction = undefined" @confirmed="runConfirmedAction" />
 
-    <footer class="version-footer">
-      Frontend v{{ frontendVersion }} · Backend v{{ backendVersion }}
-    </footer>
   </div>
 </template>
 
 <script setup lang="ts">
+import { formatDate, language, setLanguage, t } from "../i18n";
 import { isAxiosError } from "axios";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from "vue";
 
 defineProps<{ canManageVenues: boolean }>();
+import ConcertStatistics from "../components/statistics/ConcertStatistics.vue";
 import StatsRow from "../components/StatsRow.vue";
 import ConcertsTable from "../components/ConcertsTable.vue";
 import ConcertDetailsModal from "../components/ConcertDetailsModal.vue";
@@ -311,6 +339,7 @@ import ConfirmSensitiveAction from "../components/ConfirmSensitiveAction.vue";
 import type { SensitiveAction } from "../api/authApi";
 import VenueDetailsModal from "../components/VenueDetailsModal.vue";
 import AddEventModal from "../components/AddEventModal.vue";
+import SystemSettings from "../components/SystemSettings.vue";
 import AllConcertsView from "../components/dashboard/AllConcertsView.vue";
 import AllBandsView from "../components/dashboard/AllBandsView.vue";
 import AllActsView from "../components/dashboard/AllActsView.vue";
@@ -432,6 +461,9 @@ const updateOpen = ref(false);
 const updateEventId = ref<number | null>(null);
 const reopenEventId = ref<number | null>(null);
 const settingsOpen = ref(false);
+const calendarImportOpen = ref(false);
+const CalendarImportModal = defineAsyncComponent(() => import("../components/calendar-import/CalendarImportModal.vue"));
+const statisticsOpen = ref(false);
 const backupInput = ref<HTMLInputElement | null>(null);
 const backupFile = ref<File | null>(null);
 const importMode = ref<DatabaseImportMode | null>(null);
@@ -439,25 +471,25 @@ const backupBusy = ref(false);
 const sensitiveAction = ref<SensitiveAction>();
 const backupError = ref("");
 const backupMessage = ref("");
-const frontendVersion = import.meta.env.VITE_FRONTEND_VERSION ?? "dev";
-const backendVersion = import.meta.env.VITE_BACKEND_VERSION ?? "dev";
 const anyModalOpen = computed(
   () =>
     settingsOpen.value ||
+    calendarImportOpen.value ||
     detailsOpen.value ||
     bandDetailsOpen.value ||
     venueDetailsOpen.value ||
     createOpen.value ||
     updateOpen.value
 );
-const activeStatsView = computed<
-  "concerts" | "bands" | "acts" | "venues" | "participants" | null
+const activeDashboardView = computed<
+  "concerts" | "bands" | "acts" | "venues" | "participants" | "statistics" | null
 >(() => {
   if (allConcertsOpen.value) return "concerts";
   if (allBandsOpen.value) return "bands";
   if (allActsOpen.value) return "acts";
   if (allVenuesOpen.value) return "venues";
   if (allParticipantsOpen.value) return "participants";
+  if (statisticsOpen.value) return "statistics";
   return null;
 });
 
@@ -468,6 +500,7 @@ const dashboardNavigation = [
   { view: "acts", label: "Performances", open: openAllActs },
   { view: "venues", label: "Venues", open: openAllVenues },
   { view: "participants", label: "Participants", open: openAllParticipants },
+  { view: "statistics", label: "Statistics", open: openStatistics },
 ] as const;
 
 const todayKey = computed(() => {
@@ -499,15 +532,6 @@ const upcomingConcerts = computed(() => {
 
 const nextConcert = computed(() => upcomingConcerts.value[0]);
 const nextHeadliners = ref("");
-const concertDateFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-});
-
-function formatConcertDate(value: string) {
-  const date = new Date(value.slice(0, 10));
-  return Number.isNaN(date.getTime()) ? value : concertDateFormat.format(date);
-}
-
 watch(nextConcert, async (concert, _, onCleanup) => {
   nextHeadliners.value = "";
   if (!concert) return;
@@ -617,11 +641,8 @@ async function loadAllConcerts() {
 }
 
 async function openAllConcerts() {
+  closeAllViews();
   allConcertsOpen.value = true;
-  allBandsOpen.value = false;
-  allActsOpen.value = false;
-  allVenuesOpen.value = false;
-  allParticipantsOpen.value = false;
   if (allConcerts.value.length === 0) {
     await loadAllConcerts();
   }
@@ -645,11 +666,8 @@ async function loadAllBands() {
 }
 
 async function openAllBands() {
+  closeAllViews();
   allBandsOpen.value = true;
-  allConcertsOpen.value = false;
-  allActsOpen.value = false;
-  allVenuesOpen.value = false;
-  allParticipantsOpen.value = false;
   if (allBands.value.length === 0) {
     await loadAllBands();
   }
@@ -749,11 +767,8 @@ async function loadAllVenues() {
 }
 
 async function openAllActs() {
+  closeAllViews();
   allActsOpen.value = true;
-  allConcertsOpen.value = false;
-  allBandsOpen.value = false;
-  allVenuesOpen.value = false;
-  allParticipantsOpen.value = false;
   if (allActs.value.length === 0) {
     await loadAllActs();
   }
@@ -764,6 +779,7 @@ function closeAllActs() {
 }
 
 function closeAllViews() {
+  statisticsOpen.value = false;
   allConcertsOpen.value = false;
   allBandsOpen.value = false;
   allActsOpen.value = false;
@@ -772,8 +788,23 @@ function closeAllViews() {
 }
 
 
+function openStatistics() {
+  closeAllViews();
+  statisticsOpen.value = true;
+}
+
+function changeLanguage(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  if (value === "en" || value === "de") setLanguage(value);
+}
+
 function openGeneralSettings() {
   settingsOpen.value = true;
+}
+
+function openCalendarImport() {
+  settingsOpen.value = false;
+  calendarImportOpen.value = true;
 }
 
 function closeSettings() {
@@ -781,11 +812,8 @@ function closeSettings() {
 }
 
 async function openAllVenues() {
+  closeAllViews();
   allVenuesOpen.value = true;
-  allConcertsOpen.value = false;
-  allBandsOpen.value = false;
-  allActsOpen.value = false;
-  allParticipantsOpen.value = false;
   if (allVenues.value.length === 0) {
     await loadAllVenues();
   }
@@ -843,11 +871,8 @@ async function loadAllParticipants() {
 }
 
 async function openAllParticipants() {
+  closeAllViews();
   allParticipantsOpen.value = true;
-  allConcertsOpen.value = false;
-  allBandsOpen.value = false;
-  allActsOpen.value = false;
-  allVenuesOpen.value = false;
   if (allParticipants.value.length === 0) {
     await loadAllParticipants();
   }
@@ -1385,9 +1410,6 @@ watch(
   anyModalOpen,
   (open) => {
     document.body.classList.toggle("modal-open", open);
-    if (open) {
-      settingsOpen.value = false;
-    }
   },
   { immediate: true }
 );
@@ -1519,7 +1541,7 @@ function clearConcertsParticipantFilter() {
 async function confirmDeleteEvent() {
   if (!selectedDetails.value) return;
   const ok = window.confirm(
-    `Delete event "${selectedDetails.value.name}"? This cannot be undone.`
+    t('Delete event "{name}"? This cannot be undone.', { name: selectedDetails.value.name })
   );
   if (!ok) return;
 
@@ -1535,7 +1557,7 @@ async function confirmDeleteEvent() {
 async function confirmDeleteBand() {
   if (!bandDetails.value) return;
   const ok = window.confirm(
-    `Delete band "${bandDetails.value.name}"? This cannot be undone.`
+    t('Delete band "{name}"? This cannot be undone.', { name: bandDetails.value.name })
   );
   if (!ok) return;
 
@@ -1551,7 +1573,7 @@ async function confirmDeleteBand() {
 async function confirmDeleteVenue() {
   if (!venueDetails.value) return;
   const ok = window.confirm(
-    `Delete venue "${venueDetails.value.name}"? This cannot be undone.`
+    t('Delete venue "{name}"? This cannot be undone.', { name: venueDetails.value.name })
   );
   if (!ok) return;
 
@@ -2058,6 +2080,21 @@ async function handleEventUpdated() {
   font-weight: 700;
 }
 
+.language-field {
+  display: grid;
+  gap: 6px;
+}
+
+.language-field select {
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
 .settings-body {
   padding: 14px;
   display: flex;
@@ -2083,14 +2120,6 @@ async function handleEventUpdated() {
   border-radius: 10px;
   padding: 6px 10px;
   cursor: pointer;
-}
-
-.version-footer {
-  margin-top: 20px;
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.55);
-  display: flex;
-  justify-content: flex-end;
 }
 
 @media (max-width: 720px) {
@@ -2122,8 +2151,5 @@ async function handleEventUpdated() {
     width: 100%;
   }
 
-  .version-footer {
-    justify-content: flex-start;
-  }
 }
 </style>

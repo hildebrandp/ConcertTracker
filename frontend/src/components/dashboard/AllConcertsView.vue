@@ -2,40 +2,40 @@
   <div class="all-concerts">
     <div class="all-header">
       <button class="secondary" type="button" @click="$emit('close')">
-        Back to dashboard
+        {{ t('Back to dashboard') }}
       </button>
-      <div v-if="loading" class="hint">Loading all concerts...</div>
+      <div v-if="loading" class="hint">{{ t('Loading all concerts...') }}</div>
     </div>
 
     <div v-if="error" class="error">
-      <p role="alert">{{ error }}</p>
+      <p role="alert">{{ t(error) }}</p>
       <button class="secondary" type="button" :disabled="loading" @click="$emit('retry')">
-        {{ loading ? "Loading…" : "Try again" }}
+        {{ loading ? t('Loading…') : t('Try again') }}
       </button>
     </div>
 
     <div class="filter-row">
-      <label class="filter-label" for="concerts-search">Search</label>
+      <label class="filter-label" for="concerts-search">{{ t('Search') }}</label>
       <div class="filter-input">
         <input
           id="concerts-search"
           v-model.trim="searchModel"
           type="text"
-          placeholder="Filter by concert name..."
+          :placeholder="t('Filter by concert name...')"
         />
         <button
           v-if="searchModel"
           class="clear-button"
           type="button"
           @click="searchModel = ''"
-          aria-label="Clear search"
+          :aria-label="t('Clear search')"
         >
           &times;
         </button>
       </div>
     </div>
     <div v-if="participantName" class="filter-row">
-      <span class="filter-label">With</span>
+      <span class="filter-label">{{ t('With') }}</span>
       <div class="filter-input">
         <div class="pill">
           {{ participantName }}
@@ -43,7 +43,7 @@
             type="button"
             class="pill-clear"
             @click="$emit('clear-participant-filter')"
-            aria-label="Clear participant filter"
+            :aria-label="t('Clear participant filter')"
           >
             &times;
           </button>
@@ -53,10 +53,10 @@
 
     <div class="pager">
       <div class="pager-group">
-        <label class="pager-label" for="page-size">Per page</label>
+        <label class="pager-label" for="page-size">{{ t('Per page') }}</label>
         <select id="page-size" v-model="pageSizeModel">
           <option v-for="option in pageSizeOptions" :key="option" :value="option">
-            {{ option }}
+            {{ typeof option === 'string' ? t(option) : option }}
           </option>
         </select>
       </div>
@@ -67,16 +67,16 @@
           :disabled="isAllPages || currentPage === 1"
           @click="$emit('prev-page')"
         >
-          Prev
+          {{ t('Prev') }}
         </button>
-        <div class="pager-meta">Page {{ currentPage }} of {{ totalPages }}</div>
+        <div class="pager-meta">{{ t('Page {page} of {total}', { page: currentPage, total: totalPages }) }}</div>
         <button
           class="secondary"
           type="button"
           :disabled="isAllPages || currentPage === totalPages"
           @click="$emit('next-page')"
         >
-          Next
+          {{ t('Next') }}
         </button>
       </div>
     </div>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import { t } from "../../i18n";
 import { computed } from "vue";
 import ConcertsTable from "../ConcertsTable.vue";
 import type { ConcertListItemDto } from "../../api/types";

@@ -6,15 +6,15 @@
       :class="{ 'is-active': activeView === 'concerts' }"
       @click="$emit('show-all-concerts')"
     >
-      <div class="stat-label">Concerts attended</div>
+      <div class="stat-label">{{ t('Concerts attended') }}</div>
       <div class="stat-split">
         <div class="stat-split-col">
-          <span class="stat-split-label">Total</span>
+          <span class="stat-split-label">{{ t('Total') }}</span>
           <span class="stat-split-value">{{ concertsTotal ?? stats?.concertsAttended ?? "-" }}</span>
         </div>
         <div class="stat-split-divider" aria-hidden="true"></div>
         <div class="stat-split-col">
-          <span class="stat-split-label">This year</span>
+          <span class="stat-split-label">{{ t('This year') }}</span>
           <span class="stat-split-value">{{ concertsThisYear ?? "-" }}</span>
         </div>
       </div>
@@ -26,15 +26,15 @@
       :class="{ 'is-active': activeView === 'acts' }"
       @click="$emit('show-all-acts')"
     >
-      <div class="stat-label">All live acts</div>
+      <div class="stat-label">{{ t('All live acts') }}</div>
       <div class="stat-split">
         <div class="stat-split-col">
-          <span class="stat-split-label">Total</span>
+          <span class="stat-split-label">{{ t('Total') }}</span>
           <span class="stat-split-value">{{ actsTotal ?? stats?.actsSeen ?? "-" }}</span>
         </div>
         <div class="stat-split-divider" aria-hidden="true"></div>
         <div class="stat-split-col">
-          <span class="stat-split-label">This year</span>
+          <span class="stat-split-label">{{ t('This year') }}</span>
           <span class="stat-split-value">{{ actsThisYear ?? "-" }}</span>
         </div>
       </div>
@@ -46,7 +46,7 @@
       :class="{ 'is-active': activeView === 'bands' }"
       @click="$emit('show-all-bands')"
     >
-      <div class="stat-label">Bands seen</div>
+      <div class="stat-label">{{ t('Bands seen') }}</div>
       <div class="stat-value">{{ bandsTotal ?? stats?.bandsSeen ?? "-" }}</div>
     </button>
 
@@ -56,7 +56,7 @@
       :class="{ 'is-active': activeView === 'venues' }"
       @click="$emit('show-all-venues')"
     >
-      <div class="stat-label">Total Venues visited</div>
+      <div class="stat-label">{{ t('Total Venues visited') }}</div>
       <div class="stat-value">{{ venuesTotal ?? stats?.venuesSeen ?? "-" }}</div>
     </button>
 
@@ -66,25 +66,25 @@
       :class="{ 'is-active': activeView === 'participants' }"
       @click="$emit('show-all-participants')"
     >
-      <div class="stat-label">Concert friends</div>
+      <div class="stat-label">{{ t('Concert friends') }}</div>
       <div class="stat-value">{{ stats?.participantsCount ?? "-" }}</div>
     </button>
 
     <div class="stat-card">
-      <div class="stat-label">Planned Events</div>
+      <div class="stat-label">{{ t('Planned Events') }}</div>
       <div class="stat-value">{{ plannedEvents ?? "-" }}</div>
     </div>
 
     <div class="stat-card">
-      <div class="stat-label">Ticket prices</div>
+      <div class="stat-label">{{ t('Ticket prices') }}</div>
       <div class="stat-split">
         <div class="stat-split-col">
-          <span class="stat-split-label">Total</span>
+          <span class="stat-split-label">{{ t('Total') }}</span>
           <span class="stat-split-value">{{ formatCurrency(ticketTotal) }}</span>
         </div>
         <div class="stat-split-divider" aria-hidden="true"></div>
         <div class="stat-split-col">
-          <span class="stat-split-label">This year</span>
+          <span class="stat-split-label">{{ t('This year') }}</span>
           <span class="stat-split-value">{{ formatCurrency(ticketThisYear) }}</span>
         </div>
       </div>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatCurrency, t } from "../i18n";
 import type { StatsDto } from "../api/types";
 
 defineProps<{
@@ -117,10 +118,6 @@ defineEmits<{
   (e: "show-all-participants"): void;
 }>();
 
-function formatCurrency(value: number | null | undefined) {
-  if (value === null || value === undefined) return "-";
-  return `€${value.toFixed(2)}`;
-}
 </script>
 
 <style scoped>

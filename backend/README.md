@@ -290,6 +290,16 @@ Bei einem bestehenden Volume vor dem Upgrade
 [Migration 011](database/migrations/011_shared_auth_limits.sql) anwenden.
 Neue Compose-Datenbanken und das lokale Startskript wenden sie automatisch an.
 
+### Angemeldet bleiben
+
+Mit „7 Tage angemeldet bleiben“ bleibt eine neue Sitzung sieben Tage
+gültig, auch wenn der Browser geschlossen wird. Ohne Auswahl endet sie
+nach 30 Minuten Inaktivität oder spätestens nach acht Stunden. Die Auswahl
+gilt unabhängig davon, ob die Anmeldung einen Passkey oder TOTP erfordert.
+Normale Nutzung verlängert die siebentägige Frist nicht. Auf gemeinsam genutzten Geräten
+nach der Nutzung abmelden. Für das Löschen eigener Konzertdaten und einen
+ersetzenden Import bleibt eine frische Bestätigung erforderlich.
+
 ### Authenticator-Codes und vertrauenswürdige Browser
 
 Unter **User settings → Authenticator app** das aktuelle Passwort eingeben,

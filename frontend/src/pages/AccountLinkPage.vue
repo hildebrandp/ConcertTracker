@@ -1,22 +1,23 @@
 <template>
   <main class="account-link-page">
     <section aria-labelledby="set-password-title">
-      <h1 id="set-password-title">Set your password</h1>
+      <h1 id="set-password-title">{{ t('Set your password') }}</h1>
       <form @submit.prevent="submit">
-        <label for="link-password">New password</label>
+        <label for="link-password">{{ t('New password') }}</label>
         <input id="link-password" v-model="password" type="password" autocomplete="new-password" minlength="15" required :disabled="busy" />
-        <small>Use at least 15 characters.</small>
-        <label for="link-confirmation">Confirm password</label>
+        <small>{{ t('Use at least 15 characters.') }}</small>
+        <label for="link-confirmation">{{ t('Confirm password') }}</label>
         <input id="link-confirmation" v-model="confirmation" type="password" autocomplete="new-password" required :disabled="busy" />
-        <p v-if="error" role="alert">{{ error }}</p>
-        <button type="submit" :disabled="busy">{{ busy ? "Saving…" : "Set password" }}</button>
+        <p v-if="error" role="alert">{{ t(error) }}</p>
+        <button type="submit" :disabled="busy">{{ busy ? t('Saving…') : t('Set password') }}</button>
       </form>
-      <button class="back" type="button" :disabled="busy" @click="emit('cancel')">Back to sign in</button>
+      <button class="back" type="button" :disabled="busy" @click="emit('cancel')">{{ t('Back to sign in') }}</button>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
+import { t } from "../i18n";
 import axios from "axios";
 import { ref } from "vue";
 import { redeemAccountLink } from "../api/accountAdminApi";
