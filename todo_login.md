@@ -72,7 +72,7 @@ Die [Migrationsanleitung](backend/README.md#login-schema-vorbereiten) beschreibt
 
 ## 6. Öffentliches Self-Hosting absichern
 
-- [x] Einen [Produktions-Stack](deploy/server/compose.production.yaml) mit Caddy, automatischem HTTPS, HTTP-Weiterleitung und HSTS bereitstellen und dokumentieren.
+- [x] Einen [Produktions-Stack](compose.production.yaml) mit Caddy, automatischem HTTPS, HTTP-Weiterleitung und HSTS bereitstellen und dokumentieren.
 - [x] Im Produktions-Stack nur die Caddy-Ports 80 und 443 veröffentlichen. Frontend, Express und MariaDB bleiben in privaten Docker-Netzen. Der Stack enthält keinen phpMyAdmin-Dienst.
 - [x] Express und den Frontend-Proxy auf explizit vertrauenswürdige Proxy-Adressen beschränken. Aktivierungs- und Reset-Links aus der festen Client-Origin erzeugen.
 - [ ] Proxy-Adressen auf dem Zielserver konfigurieren und die tatsächliche Weiterleitung über IPv4 und IPv6 prüfen. Router-Portfreigaben und Firewall auf den vorgesehenen öffentlichen Zugriff begrenzen.

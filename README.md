@@ -146,24 +146,26 @@ The [reverse proxy configuration for HTTPS](backend/README.md#reverse-proxy-und-
 
 ### Production stack with a domain and HTTPS
 
-The production stack sits behind an existing HTTPS reverse proxy, such as Caddy on OPNsense. Only the frontend publishes a host port, bound to the Docker host's designated LAN address. The Express API and MariaDB stay on the internal Docker network. [Production Compose stack](deploy/server/compose.production.yaml)
+The production stack sits behind an existing HTTPS reverse proxy, such as Caddy on OPNsense. Only the frontend publishes a host port, bound to the Docker host's designated LAN address. The Express API and MariaDB stay on the internal Docker network. [Production Compose stack](compose.production.yaml)
 
 1. Point public DNS at the reverse proxy. Configure the proxy to serve HTTPS for your domain and forward requests to `http://<docker-host-lan-ip>:9123`. Restrict access to port 9123 on the Docker host to the proxy. Use the [Caddyfile](deploy/server/Caddyfile) as a reference for the security headers and the Swagger block.
 2. Copy `deploy/server/.env.production.example` to `deploy/server/.env.production`, set its permissions to `600`, and fill in the values. Set `CONCERTTRACKER_DOMAIN` to your hostname without a scheme, `CONCERTTRACKER_BIND_IP` to the Docker host's LAN IPv4 address, and `CONCERTTRACKER_PROXY_IP` to the LAN IPv4 address the reverse proxy uses to reach the frontend. The default upstream port is `9123`. Keep your existing database credentials and Compose project name when upgrading.
-3. In Dockhand, select `deploy/server/compose.production.yaml` and set the context to `.`. Enter the template values in the stack and keep the `setup` profile disabled during normal deployments. When migrating from the bundled Caddy setup, stop the old Caddy container and retain its volumes. To deploy from the CLI, run this command from the project directory.
+3. In Dockhand, select `compose.production.yaml` from the repository root. Enter the template values in the stack and keep the `setup` profile disabled during normal deployments. When migrating from the bundled Caddy setup, stop the old Caddy container and retain its volumes. To deploy from the CLI, run this command from the project directory.
 
    ```bash
    docker compose --env-file deploy/server/.env.production \
-     -f deploy/server/compose.production.yaml up -d --pull always
+     -f compose.production.yaml up -d --pull always
    ```
 
 The backend trusts the frontend's fixed address on the internal Docker network. If that subnet overlaps an existing network, adjust the subnet, dynamic allocation range, and frontend address together. The stack uses prebuilt ConcertTracker images and reads its database initialization files from the repository.
+
+In a Dockhand Git stack, selecting the Compose file at the repository root makes `backend/database` and `deploy/server/limit-db-runtime.sh` available in the same deployment. The database mounts fail if required files are missing. MariaDB runs initialization files only when it creates a fresh data directory. For an existing volume, inspect the schema first and apply missing migrations separately.
 
 For a new installation, run the one-time admin bootstrap with the same Compose project name as your deployment. The setup service uses the same prebuilt image as the backend.
 
 ```bash
 docker compose --env-file deploy/server/.env.production \
-  -f deploy/server/compose.production.yaml run --rm admin-bootstrap
+  -f compose.production.yaml run --rm admin-bootstrap
 ```
 
 For an existing volume, apply any missing [migrations](backend/README.md#login-schema-vorbereiten) before upgrading. The production stack requires MFA for administrators. To use authenticator codes, set the [TOTP encryption key](backend/README.md#authenticator-codes-und-vertrauenswürdige-browser) in the stack. Set up and verify the admin account during a private maintenance window, then remove the initial password from the deployment configuration.
