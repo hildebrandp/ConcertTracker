@@ -159,7 +159,7 @@ The production stack sits behind an existing HTTPS reverse proxy, such as Caddy 
 
 The backend trusts the frontend's fixed address on the internal Docker network. If that subnet overlaps an existing network, adjust the subnet, dynamic allocation range, and frontend address together. The stack uses prebuilt ConcertTracker images and reads its database initialization files from the repository.
 
-In a Dockhand Git stack, selecting the Compose file at the repository root makes `backend/database` and `deploy/server/limit-db-runtime.sh` available in the same deployment. The database mounts fail if required files are missing. MariaDB runs initialization files only when it creates a fresh data directory. For an existing volume, inspect the schema first and apply missing migrations separately.
+In a Dockhand Git stack, selecting the Compose file at the repository root makes `backend/database` and `deploy/server/limit-db-runtime.sh` available in the same deployment. If Dockhand has staged the files but Docker receives a container-internal path, set `CONCERTTRACKER_STACK_DIR` to the absolute path of the staged repository on the Docker host. Verify both `backend/database/concert_tracker.sql` and `deploy/server/limit-db-runtime.sh` exist under that directory first. The database mounts fail if required files are missing. MariaDB runs initialization files only when it creates a fresh data directory. For an existing volume, inspect the schema first and apply missing migrations separately.
 
 For a new installation, run the one-time admin bootstrap with the same Compose project name as your deployment. The setup service uses the same prebuilt image as the backend.
 
