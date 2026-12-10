@@ -1,0 +1,4 @@
+ALTER TABLE Users
+    ADD COLUMN IF NOT EXISTS full_name VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS match_participant_name BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD INDEX IF NOT EXISTS ix_users_full_name (full_name);

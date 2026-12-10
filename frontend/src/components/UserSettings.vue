@@ -4,6 +4,29 @@
       <h2 id="user-settings-title">{{ t('User settings') }}</h2>
       <button class="secondary" type="button" :disabled="busy" @click="close">{{ t('Close') }}</button>
     </header>
+    <section aria-labelledby="profile-title">
+      <h3 id="profile-title">{{ t('Profile') }}</h3>
+      <p v-if="profileLoading" role="status">{{ t('Loading…') }}</p>
+      <form v-else-if="profileLoaded" @submit.prevent="saveProfile">
+        <label for="settings-full-name">{{ t('Full name') }}</label>
+        <input id="settings-full-name" v-model="fullName" type="text" autocomplete="name"
+          maxlength="150" :disabled="busy" aria-describedby="profile-name-help" />
+        <small id="profile-name-help">{{ t('Your username stays the same. Leave the full name blank to remove it.') }}</small>
+        <label class="profile-sharing">
+          <input v-model="matchParticipantName" type="checkbox" :disabled="busy || !fullName.trim()" />
+          {{ t('Allow others to match their concert companions to my profile name') }}
+        </label>
+        <button class="primary" type="submit" :disabled="busy">{{ t('Save profile') }}</button>
+        <p v-if="profileSaved" role="status">{{ t('Profile saved.') }}</p>
+      </form>
+      <p v-if="profileError" class="error" role="alert">{{ t(profileError) }}</p>
+      <button v-if="!profileLoading && !profileLoaded" class="secondary" type="button" @click="loadProfile">
+        {{ t('Try again') }}
+      </button>
+    </section>
+    <section>
+      <ConcertSharingSettings :disabled="busy" />
+    </section>
     <section>
       <h3>{{ t('Change password') }}</h3>
       <form @submit.prevent="submitPassword">
@@ -67,6 +90,8 @@
 <script setup lang="ts">
 import { t } from "../i18n";
 import axios from "axios";
+import { getUserProfile, updateUserProfile } from "../api/profileApi";
+import ConcertSharingSettings from "./ConcertSharingSettings.vue";
 import TotpSettings from "./TotpSettings.vue";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { computed, onMounted, ref, shallowRef } from "vue";
@@ -94,8 +119,50 @@ const recoveryList = ref<HTMLTextAreaElement>();
 const codesCopied = ref(false);
 const busy = ref(false);
 
+const fullName = ref("");
+const matchParticipantName = ref(false);
+const profileLoading = ref(true);
+const profileLoaded = ref(false);
+const profileSaved = ref(false);
+const profileError = ref("");
+
+async function loadProfile() {
+  profileLoading.value = true;
+  profileError.value = "";
+  try {
+    const profile = await getUserProfile();
+    fullName.value = profile.fullName ?? "";
+    matchParticipantName.value = profile.matchParticipantName;
+    profileLoaded.value = true;
+  } catch (cause) {
+    if (axios.isAxiosError(cause) && cause.response?.status === 401) emit("session-expired");
+    else profileError.value = "Could not load your profile.";
+  } finally {
+    profileLoading.value = false;
+  }
+}
+
+async function saveProfile() {
+  if (busy.value || !profileLoaded.value) return;
+  busy.value = true;
+  profileError.value = "";
+  profileSaved.value = false;
+  try {
+    const profile = await updateUserProfile(fullName.value, matchParticipantName.value);
+    fullName.value = profile.fullName ?? "";
+    matchParticipantName.value = profile.matchParticipantName;
+    profileSaved.value = true;
+  } catch (cause) {
+    if (axios.isAxiosError(cause) && cause.response?.status === 401) emit("session-expired");
+    else profileError.value = "Could not save your profile.";
+  } finally {
+    busy.value = false;
+  }
+}
+
 onMounted(async () => {
   dialog.value?.showModal();
+  void loadProfile();
   try {
     const account = await getCurrentAccount();
     passkeyEnabled.value = Boolean(account.passkeyEnabled);
@@ -242,7 +309,7 @@ h3 { margin: 0 0 .75rem; font-size: 1rem; }
 section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 form { display: grid; gap: .45rem; }
 label { font-weight: 600; }
-input:not([type="hidden"]) {
+input:not([type="hidden"]):not([type="checkbox"]) {
   min-height: 2.5rem;
   padding: .45rem .65rem;
   margin-bottom: .35rem;
@@ -266,6 +333,13 @@ button, :deep(button) {
 button.primary, :deep(button.primary) { color: white; background: #0b4da2; border-color: #0b4da2; }
 p, small { color: var(--muted); }
 p { margin: .35rem 0 .65rem; }
+.profile-sharing {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  margin: .35rem 0;
+  font-weight: 400;
+}
 .passkey-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .error { color: var(--danger); }
 .recovery-codes { display: grid; gap: .45rem; margin-top: .75rem; }

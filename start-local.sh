@@ -123,6 +123,8 @@ esac
 "${db_admin[@]}" concert_tracker < backend/database/migrations/010_auth_cleanup_indexes.sql
 "${db_admin[@]}" concert_tracker < backend/database/migrations/011_shared_auth_limits.sql
 "${db_admin[@]}" concert_tracker < backend/database/migrations/012_totp_and_trusted_devices.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/013_user_profiles.sql
+"${db_admin[@]}" concert_tracker < backend/database/migrations/014_concert_sharing.sql
 # An empty development database can be migrated before an account exists.
 owned_schema="$("${db_admin[@]}" --batch --skip-column-names concert_tracker \
     --execute="SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS

@@ -44,6 +44,8 @@ Run the following command from the `backend` directory. Docker installs dependen
 
 ```bash
 docker build -t schisskiss/concerttracker_backend .
+docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_backend:latest --push ./backend 
+docker buildx build --platform linux/amd64,linux/arm64 -t schisskiss/concerttracker_frontend:latest --push ./frontend
 ```
 
 ## Login-Schema vorbereiten
@@ -333,6 +335,14 @@ Das lokale Startskript erstellt eine persistente Schlüsseldatei unter
 `.local-dev/totp-key`. Auf bestehenden Datenbanken
 [Migration 012](database/migrations/012_totp_and_trusted_devices.sql) vor dem
 Upgrade anwenden.
+
+### Profilnamen für Konzertbegleitungen
+
+Bei einem bestehenden Volume vor dem Upgrade [Migration 013](database/migrations/013_user_profiles.sql) mit dem Datenbank-Administratorkonto auf die Anwendungsdatenbank anwenden. Die Migration ergänzt einen optionalen vollständigen Namen und eine standardmäßig deaktivierte Freigabe für Namensübereinstimmungen.
+
+### Konzertprofil freigeben
+
+Bei einem bestehenden Volume vor dem Upgrade [Migration 014](database/migrations/014_concert_sharing.sql) auf die Anwendungsdatenbank anwenden. Erst wenn ein Nutzer die Freigabe aktiviert, wird ein Link für eingeloggte Personen mit diesem Link erstellt.
 
 ### Betrieb, Backup und Wiederherstellung
 

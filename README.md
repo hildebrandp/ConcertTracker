@@ -8,6 +8,18 @@ Choose English or German from the account menu under **General settings → Lang
 
 **General settings → System information** shows the installed frontend and backend versions and checks Docker Hub for newer stable version tags. Administrators also see the estimated size of the MariaDB tables and indexes. The check runs on the backend and requires access to the public Docker Hub tag API.
 
+## Profile names and concert companions
+
+Under **User settings → Profile**, you can save an optional full name. The username remains your sign-in name. If a companion in your own concert details matches your profile name, a label indicates the match. You can also allow other signed-in users to see a match beside companions they have recorded under that name. They see a name-match label when exactly one participating profile matches, with no account details or concert sharing.
+
+Existing databases need [migration 013](backend/database/migrations/013_user_profiles.sql) before updating. Fresh Compose volumes and the local start script apply the migration automatically.
+
+## Share your concert profile
+
+Open **User settings → Share concerts**, enable sharing, and copy the profile link. Friends with an account on the same ConcertTracker instance can open the link after signing in. The profile shows your full name if set, otherwise your username, and the names, dates, times, venues and bands of your past and upcoming concerts. Personal notes, ticket prices, companions and setlists stay in your account.
+
+Use **Disable sharing** to revoke the link. Turning sharing on again generates a new link. Existing databases need [migration 014](backend/database/migrations/014_concert_sharing.sql) before updating. Fresh Compose volumes and the local start script apply it automatically.
+
 ## Import concerts from a calendar
 
 Open **General settings → Import calendar (.ics)**, choose an iCalendar file, and select the events to add. Check the dates and start times in the preview and match each location to an existing venue or create a new venue. Calendar descriptions can be included as notes. The file is read in the browser, and only the selected concerts and venue information are sent to the backend.
@@ -18,7 +30,25 @@ Calendar times specified with a local timezone keep their wall time. UTC times a
 
 Choose **Search setlist.fm** beside a performance in the concert details. ConcertTracker searches with the band name and concert date and prioritizes matching venues and cities. Choose the correct show if several results are returned. The live song list includes a source link. Setlists you enter in ConcertTracker remain visible under each performance and are saved with your data. Live results stay in the search dialog and are fetched again when reopened.
 
-For a non-commercial installation, obtain your own API key from setlist.fm and set `SETLIST_FM_API_KEY` in the backend environment. With either Docker Compose configuration, put it in the Compose `.env` file and recreate the backend container so it receives the new variable. Keep the key server-side. [setlist.fm API documentation](https://api.setlist.fm/docs/1.0/index.html) · [setlist.fm terms](https://www.setlist.fm/help/terms)
+### Configure the setlist.fm API key
+
+Sign in to setlist.fm or create a free account, then fill out the application in your API settings. For a private ConcertTracker installation, describe how it looks up concert setlists and displays them live with a source link. [API key application](https://www.setlist.fm/settings/api) · [API documentation](https://api.setlist.fm/docs/1.0/index.html) · [Terms of use](https://www.setlist.fm/help/terms)
+
+Add the key to the private environment file used by your existing Compose stack. Keep that file and the key out of Git.
+
+```dotenv
+SETLIST_FM_API_KEY=your_api_key
+```
+
+With [configuration.yml](configuration.yml), the environment file is usually `.env` in the project directory. Make sure the running frontend and backend images include the setlist.fm feature, then recreate the backend container so it receives the key.
+
+```bash
+docker compose -f configuration.yml up -d --no-deps --force-recreate backend
+```
+
+For a server stack started from the CLI, run `up -d --no-deps --force-recreate backend` with the same Compose files, `--env-file`, and project name options used to start the stack. For **Dockhand**, add `SETLIST_FM_API_KEY` to the existing stack's environment variables and redeploy it.
+
+Open a concert and select **Search setlist.fm** beside one of its performances to verify the setup.
 
 ## Back up and restore your data
 

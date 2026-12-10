@@ -8,6 +8,8 @@
     </template>
   </main>
   <SignInPage v-else-if="!account" :message="signInNotice" @authenticated="onAuthenticated" />
+  <SharedConcertProfile v-else-if="sharedConcertToken" :key="`${account.id}:${sharedConcertToken}`"
+    :token="sharedConcertToken" @back="closeSharedProfile" />
   <template v-else>
     <ConcertsDashboard :key="account.id" :can-manage-venues="account.role === 'admin'">
       <template #account-actions="{ openGeneralSettings }">
@@ -37,6 +39,7 @@ import AccountMenu from "./components/AccountMenu.vue";
 import UserSettings from "./components/UserSettings.vue";
 import ConcertsDashboard from "./pages/ConcertsDashboard.vue";
 import SignInPage from "./pages/SignInPage.vue";
+import SharedConcertProfile from "./pages/SharedConcertProfile.vue";
 
 const account = ref<Account>();
 const checkingSession = ref(true);
@@ -53,6 +56,7 @@ watch(darkMode, (enabled) => {
 }, { immediate: true });
 
 const accountLinkToken = ref("");
+const sharedConcertToken = ref("");
 const signInNotice = ref("");
 
 function clearAccount() {
@@ -62,13 +66,20 @@ function clearAccount() {
   account.value = undefined;
 }
 
-function readAccountLink() {
-  const hashToken = new URLSearchParams(location.hash.slice(1)).get("account-token");
+function readNavigationLink() {
+  const link = new URLSearchParams(location.hash.slice(1));
+  sharedConcertToken.value = link.get("concert-profile") ?? "";
+  const hashToken = link.get("account-token");
   if (!hashToken) return;
   history.replaceState(null, "", location.pathname + location.search);
   clearAccount();
   accountLinkToken.value = hashToken;
   checkingSession.value = false;
+}
+
+function closeSharedProfile() {
+  history.replaceState(null, "", location.pathname + location.search);
+  sharedConcertToken.value = "";
 }
 
 function closeAccountLink() {
@@ -151,14 +162,14 @@ const interceptor = http.interceptors.response.use(undefined, (cause) => {
 });
 
 onMounted(() => {
-  readAccountLink();
+  readNavigationLink();
   if (!accountLinkToken.value) void checkSession();
-  window.addEventListener("hashchange", readAccountLink);
+  window.addEventListener("hashchange", readNavigationLink);
   window.addEventListener("focus", recheckOnFocus);
 });
 
 onUnmounted(() => {
-  window.removeEventListener("hashchange", readAccountLink);
+  window.removeEventListener("hashchange", readNavigationLink);
   window.removeEventListener("focus", recheckOnFocus);
   http.interceptors.response.eject(interceptor);
 });

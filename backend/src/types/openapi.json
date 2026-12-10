@@ -2950,6 +2950,144 @@
         ]
       }
     },
+    "/profile": {
+      "get": {
+        "summary": "Read your profile",
+        "responses": {
+          "200": {
+            "description": "The signed-in user’s full name and matching preference"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "503": {
+            "description": "Profile unavailable"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update your full name and matching preference",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fullName",
+                  "matchParticipantName"
+                ],
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "matchParticipantName": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The signed-in user’s full name and matching preference"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "503": {
+            "description": "Profile unavailable"
+          },
+          "400": {
+            "description": "Invalid profile"
+          },
+          "403": {
+            "description": "Origin or CSRF check failed"
+          }
+        }
+      }
+    },
+    "/profile/concert-share": {
+      "get": {
+        "summary": "Get your concert profile link token",
+        "responses": {
+          "200": {
+            "description": "Current token or null"
+          },
+          "401": {
+            "description": "Session required"
+          }
+        }
+      },
+      "put": {
+        "summary": "Enable sharing for your concert profile",
+        "responses": {
+          "200": {
+            "description": "Active share token"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Origin or CSRF check failed"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Revoke your concert profile link",
+        "responses": {
+          "204": {
+            "description": "Link revoked"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Origin or CSRF check failed"
+          }
+        }
+      }
+    },
+    "/shared-concerts": {
+      "post": {
+        "summary": "Read a shared concert profile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile name and read-only list of shared concerts with their band names"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Origin or CSRF check failed"
+          },
+          "404": {
+            "description": "Invalid or revoked link"
+          }
+        }
+      }
+    },
     "/settings/system": {
       "get": {
         "summary": "Read system information",
@@ -3126,6 +3264,7 @@
     "/concertEvents/{id}/details": {
       "get": {
         "summary": "Read concert details for the signed-in account",
+        "description": "Participants can include a profileMatch value of self, profile, or null. No other account identifiers are exposed.",
         "responses": {
           "200": {
             "description": "Success"

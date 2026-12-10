@@ -243,5 +243,6 @@ export interface ConcertDetailsDto {
   participatedWith: Array<{
     id: number;
     displayName: string;
+    profileMatch?: "self" | "profile" | null;
   }>;
 }

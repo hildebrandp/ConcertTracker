@@ -30,6 +30,8 @@ services:
       - ./backend/database/migrations/010_auth_cleanup_indexes.sql:/docker-entrypoint-initdb.d/010_auth_cleanup_indexes.sql:ro
       - ./backend/database/migrations/011_shared_auth_limits.sql:/docker-entrypoint-initdb.d/011_shared_auth_limits.sql:ro
       - ./backend/database/migrations/012_totp_and_trusted_devices.sql:/docker-entrypoint-initdb.d/012_totp_and_trusted_devices.sql:ro
+      - ./backend/database/migrations/013_user_profiles.sql:/docker-entrypoint-initdb.d/013_user_profiles.sql:ro
+      - ./backend/database/migrations/014_concert_sharing.sql:/docker-entrypoint-initdb.d/014_concert_sharing.sql:ro
     ports:
       - 3306:3306
   backend:

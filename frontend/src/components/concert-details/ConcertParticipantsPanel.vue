@@ -4,7 +4,12 @@
       <div class="section-title">{{ t('Participated with') }}</div>
       <ul v-if="details" class="list participants">
         <li v-for="p in details.participatedWith" :key="p.id" class="participant-item">
-          <span>{{ p.displayName }}</span>
+          <span>
+            {{ p.displayName }}
+            <small v-if="p.profileMatch" class="profile-match">
+              {{ t(p.profileMatch === 'self' ? 'Matches your profile name' : 'Matches a profile name') }}
+            </small>
+          </span>
           <button
             type="button"
             class="participant-remove"
@@ -73,3 +78,11 @@ const participantNameModel = computed({
 </script>
 
 <style scoped src="./concertDetails.css"></style>
+
+<style scoped>
+.profile-match {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+</style>

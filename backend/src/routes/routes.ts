@@ -15,6 +15,9 @@ import { clear_AllData } from '../controllers/admin';
 import { getSystemInfo, getSystemUpdates } from '../controllers/systemSettings';
 import { exportDatabase, importDatabase } from '../controllers/databaseBackup';
 
+import { disableConcertShare, enableConcertShare, getConcertShare, getSharedConcerts } from '../controllers/concertSharing';
+import { getUserProfile, updateUserProfile } from '../controllers/userProfile';
+
 const router = Router();
 
 router.get('/settings/system', getSystemInfo);
@@ -22,6 +25,12 @@ router.get('/settings/updates', getSystemUpdates);
 router.get('/admin/backup', exportDatabase);
 router.post('/admin/backup', json({ limit: '100mb' }), importDatabase);
 router.use(json());
+router.get('/profile', getUserProfile);
+router.patch('/profile', updateUserProfile);
+router.get('/profile/concert-share', getConcertShare);
+router.put('/profile/concert-share', enableConcertShare);
+router.delete('/profile/concert-share', disableConcertShare);
+router.post('/shared-concerts', getSharedConcerts);
 
 // API routes for Concert-Bands
 router.get('/concertBands', get_AllConcertBands);

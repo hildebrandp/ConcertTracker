@@ -316,11 +316,29 @@ export const get_ConcertDetails = async (req: Request, res: Response) => {
             [id]
         );
 
-        const participants = await connection.query(
-            `SELECT p.id, p.name
-             FROM EventParticipants ep
-             JOIN ConcertParticipants p ON p.id = ep.participant_id AND p.user_id = ep.user_id
-             WHERE ep.user_id = @concert_owner AND ep.event_id = ?
+        const participants = await connection.query<{
+            id: number; name: string; profileMatch: 'self' | 'profile' | null;
+        }[]>(
+            `SELECT p.id, p.name,
+                    CASE
+                      WHEN own.full_name = p.match_name THEN 'self'
+                      WHEN (
+                          SELECT COUNT(*) FROM Users profile
+                          WHERE profile.full_name = p.match_name AND profile.id <> @concert_owner
+                            AND profile.status = 'active' AND profile.match_participant_name = TRUE
+                      ) = 1 THEN 'profile'
+                      ELSE NULL
+                    END AS profileMatch
+             FROM (
+                 SELECT participant.id, participant.name,
+                        TRIM(REGEXP_REPLACE(CONVERT(participant.name USING utf8mb4), '[[:space:]]+', ' '))
+                            COLLATE utf8mb4_unicode_ci AS match_name
+                 FROM EventParticipants ep
+                 JOIN ConcertParticipants participant ON participant.id = ep.participant_id
+                     AND participant.user_id = ep.user_id
+                 WHERE ep.user_id = @concert_owner AND ep.event_id = ?
+             ) p
+             JOIN Users own ON own.id = @concert_owner
              ORDER BY p.name`,
             [id]
         );
@@ -340,9 +358,10 @@ export const get_ConcertDetails = async (req: Request, res: Response) => {
                 runningOrder: band.runningOrder ?? null,
                 rating: band.rating ?? null,
             })),
-            participatedWith: participants.map((participant: any) => ({
+            participatedWith: participants.map((participant) => ({
                 id: participant.id,
-                displayName: participant.name
+                displayName: participant.name,
+                profileMatch: participant.profileMatch
             }))
         });
     } catch (error) {

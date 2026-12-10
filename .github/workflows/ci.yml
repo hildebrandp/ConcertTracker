@@ -76,7 +76,7 @@ jobs:
             docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MARIADB_CONTAINER" mariadb -u "$DB_USER" "$DB_NAME" "$@"
           }
           {
-            cat backend/database/migrations/{004_admin_webauthn,005_session_role,006_passkey_setup_session,007_account_administration,008_passkey_recovery,009_sensitive_confirmation,010_auth_cleanup_indexes,011_shared_auth_limits,012_totp_and_trusted_devices}.sql
+            cat backend/database/migrations/{004_admin_webauthn,005_session_role,006_passkey_setup_session,007_account_administration,008_passkey_recovery,009_sensitive_confirmation,010_auth_cleanup_indexes,011_shared_auth_limits,012_totp_and_trusted_devices,013_user_profiles,014_concert_sharing}.sql
             cat <<'SQL'
           INSERT INTO Users (login_name, password_hash, role, status)
               VALUES ('legacy_fixture', 'disabled-for-testing', 'user', 'active');
