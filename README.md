@@ -159,16 +159,37 @@ The production stack sits behind an existing HTTPS reverse proxy, such as Caddy 
 
 The backend trusts the frontend's fixed address on the internal Docker network. If that subnet overlaps an existing network, adjust the subnet, dynamic allocation range, and frontend address together. The stack uses prebuilt ConcertTracker images and builds its database image from the repository.
 
-Dockhand builds the database image from the same Git checkout. The image extends MariaDB and includes the schema, migrations, and runtime permissions script. Enable builds for the stack if they were disabled. Frontend and backend still use the published Docker Hub images. MariaDB runs initialization files only when it creates a fresh data directory. For an existing volume, inspect the schema first and apply missing migrations separately.
+#### First-time setup in Dockhand
 
-For a new installation, run the one-time admin bootstrap with the same Compose project name as your deployment. The setup service uses the same prebuilt image as the backend.
+1. Deploy the Git stack with `compose.production.yaml` and builds enabled. Dockhand builds the MariaDB image from the repository. The image includes the schema, migrations, and database permission setup. MariaDB initializes these automatically on a fresh `db_data` volume.
+2. Once the database is healthy and the backend is running, open the **backend container's console** in Dockhand. Run this command to create the first administrator. Enter a generated initial password of at least 20 characters when prompted.
+
+   ```sh
+   (
+     set -e
+     cd /app
+     export BOOTSTRAP_ADMIN_LOGIN=admin
+     printf 'Generated initial password (at least 20 characters): '
+     read -rs BOOTSTRAP_ADMIN_PASSWORD
+     printf '\n'
+     export BOOTSTRAP_ADMIN_PASSWORD
+     npm run bootstrap:admin
+   )
+   ```
+
+3. Sign in as `admin` with that initial password during a private maintenance window. Change the password when prompted and complete the required MFA setup. To use authenticator codes, set the [TOTP encryption key](backend/README.md#authenticator-codes-und-vertrauenswürdige-browser) in the stack. If you supplied the initial password as a stack variable, remove that variable after setup.
+4. Configure the OPNsense Caddy upstream to use `http://<docker-host-lan-ip>:9123`, or the port you set in `CONCERTTRACKER_PORT`. Verify HTTPS and sign-in on your domain before opening access to the internet.
+
+For a CLI deployment, you can run the one-time setup service instead. Set `BOOTSTRAP_ADMIN_PASSWORD` in the private environment file for this command and use the same Compose project name as your deployment.
 
 ```bash
 docker compose --env-file deploy/server/.env.production \
   -f compose.production.yaml run --rm admin-bootstrap
 ```
 
-For an existing volume, apply any missing [migrations](backend/README.md#login-schema-vorbereiten) before upgrading. The production stack requires MFA for administrators. To use authenticator codes, set the [TOTP encryption key](backend/README.md#authenticator-codes-und-vertrauenswürdige-browser) in the stack. Set up and verify the admin account during a private maintenance window, then remove the initial password from the deployment configuration.
+#### Redeploy or move an existing installation
+
+Keep the same Compose project name and `db_data` volume for a restart or redeploy. Accounts and concerts remain in MariaDB, so the admin bootstrap is only needed for a fresh installation. When moving the app and its data to another host, restore the database backup and retain the same `TOTP_ENCRYPTION_KEY`. If using an existing volume, apply any missing [migrations](backend/README.md#login-schema-vorbereiten) before upgrading. An already initialized but empty volume requires a separate schema import.
 
 The [operations, backup, and recovery guide](backend/README.md#betrieb-backup-und-wiederherstellung) covers database permissions and recovery testing.
 
