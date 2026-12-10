@@ -17,12 +17,12 @@
 
 ## 3. Konzerte mobil schneller erfassen
 
-- [ ] Datum, Ort und Bands im Formular in den Vordergrund stellen.
-- [ ] Das Bandnamenfeld rot markieren, wenn der eingegebene Name keiner vorhandenen Band entspricht. Den Nutzer darauf hinweisen, dass er die Schreibweise prüfen oder die Band neu anlegen kann.
-- [ ] Preis, Bewertung und Setlist später ergänzen können.
-- [ ] Die mobile Setlist-Ansicht verbessern.
-- [ ] Das Scrollen im Hintergrund verhindern, solange ein Dialog geöffnet ist.
-- [ ] Prüfen, ob Tabellen auf großen Bildschirmen nebeneinander angezeigt werden können.
+- [x] Datum, Ort und Bands im Formular in den Vordergrund stellen.
+- [x] Das Bandnamenfeld rot markieren, wenn der eingegebene Name keiner vorhandenen Band entspricht. Den Nutzer darauf hinweisen, dass er die Schreibweise prüfen oder die Band neu anlegen kann.
+- [x] Preis, Bewertung und Setlist später ergänzen können.
+- [x] Die mobile Setlist-Ansicht verbessern.
+- [x] Das Scrollen im Hintergrund verhindern, solange ein Dialog geöffnet ist.
+- [x] Prüfen, ob Tabellen auf großen Bildschirmen nebeneinander angezeigt werden können.
 
 ## 4. Daten sichern und wiederherstellen
 

@@ -16,6 +16,18 @@
       </div>
     </header>
 
+    <nav class="dashboard-nav" aria-label="Concert library">
+      <button
+        v-for="item in dashboardNavigation"
+        :key="item.view ?? 'overview'"
+        type="button"
+        :aria-current="activeStatsView === item.view ? 'page' : undefined"
+        @click="item.open"
+      >
+        {{ item.label }}
+      </button>
+    </nav>
+
     <div v-if="settingsOpen" class="settings-backdrop" @click.self="closeSettings">
       <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="general-settings-title">
         <div class="settings-header">
@@ -70,42 +82,59 @@
       </button>
     </div>
 
-    <StatsRow
-      :stats="stats"
-      :concerts-total="pastConcertsTotal"
-      :bands-total="pastBandsTotal"
-      :acts-total="pastActsTotal"
-      :venues-total="pastVenuesTotal"
-      :planned-events="plannedEventsTotal"
-      :concerts-this-year="concertsThisYear"
-      :acts-this-year="actsThisYear"
-      :ticket-total="ticketTotals.total"
-      :ticket-this-year="ticketTotals.thisYear"
-      :active-view="activeStatsView"
-      @show-all-concerts="openAllConcerts"
-      @show-all-bands="openAllBands"
-      @show-all-acts="openAllActs"
-      @show-all-venues="openAllVenues"
-      @show-all-participants="openAllParticipants"
-    />
+    <div v-if="activeStatsView === null" class="dashboard-overview">
+      <section v-if="nextConcert" class="next-concert" aria-labelledby="next-concert-heading">
+        <h2 id="next-concert-heading">Next concert</h2>
+        <button type="button" class="next-concert-link" @click="openDetails(nextConcert.id)">
+          <div class="next-date">
+            <time :datetime="nextConcert.date.slice(0, 10)">{{ formatConcertDate(nextConcert.date) }}</time>
+          </div>
+          <div class="next-info">
+            <strong>{{ nextConcert.name }}</strong>
+            <span v-if="nextHeadliners && nextHeadliners !== nextConcert.name">{{ nextHeadliners }}</span>
+            <span v-if="nextConcert.venueName || nextConcert.venueCity">
+              {{ [nextConcert.venueName, nextConcert.venueCity].filter(Boolean).join(" · ") }}
+            </span>
+          </div>
+          <span class="next-arrow" aria-hidden="true">→</span>
+        </button>
+      </section>
 
-    <div
-      v-if="!allConcertsOpen && !allBandsOpen && !allActsOpen && !allVenuesOpen && !allParticipantsOpen"
-      class="dashboard-tables"
-    >
-      <ConcertsTable
-        :concerts="pastConcerts.slice(0, 10)"
-        title="Last 10 Past Concerts"
-        :sortable="false"
-        @select="openDetails"
+      <StatsRow
+        :stats="stats"
+        :concerts-total="pastConcertsTotal"
+        :bands-total="pastBandsTotal"
+        :acts-total="pastActsTotal"
+        :venues-total="pastVenuesTotal"
+        :planned-events="plannedEventsTotal"
+        :concerts-this-year="concertsThisYear"
+        :acts-this-year="actsThisYear"
+        :ticket-total="ticketTotals.total"
+        :ticket-this-year="ticketTotals.thisYear"
+        :active-view="activeStatsView"
+        @show-all-concerts="openAllConcerts"
+        @show-all-bands="openAllBands"
+        @show-all-acts="openAllActs"
+        @show-all-venues="openAllVenues"
+        @show-all-participants="openAllParticipants"
       />
 
-      <ConcertsTable
-        :concerts="upcomingConcerts.slice(0, 10)"
-        title="Upcoming Concerts"
-        :sortable="false"
-        @select="openDetails"
-      />
+      <div class="dashboard-tables">
+        <ConcertsTable
+          :concerts="upcomingConcerts.slice(1, 11)"
+          :title="nextConcert ? 'More upcoming concerts' : 'Upcoming concerts'"
+          :empty-message="nextConcert ? 'No more upcoming concerts.' : 'No upcoming concerts planned.'"
+          compact
+          @select="openDetails"
+        />
+        <ConcertsTable
+          :concerts="pastConcerts.slice(0, 10)"
+          title="Recently attended"
+          empty-message="No past concerts recorded."
+          compact
+          @select="openDetails"
+        />
+      </div>
     </div>
 
     <AllConcertsView
@@ -414,6 +443,7 @@ const frontendVersion = import.meta.env.VITE_FRONTEND_VERSION ?? "dev";
 const backendVersion = import.meta.env.VITE_BACKEND_VERSION ?? "dev";
 const anyModalOpen = computed(
   () =>
+    settingsOpen.value ||
     detailsOpen.value ||
     bandDetailsOpen.value ||
     venueDetailsOpen.value ||
@@ -430,6 +460,15 @@ const activeStatsView = computed<
   if (allParticipantsOpen.value) return "participants";
   return null;
 });
+
+const dashboardNavigation = [
+  { view: null, label: "Overview", open: closeAllViews },
+  { view: "concerts", label: "Concerts", open: openAllConcerts },
+  { view: "bands", label: "Bands", open: openAllBands },
+  { view: "acts", label: "Performances", open: openAllActs },
+  { view: "venues", label: "Venues", open: openAllVenues },
+  { view: "participants", label: "Participants", open: openAllParticipants },
+] as const;
 
 const todayKey = computed(() => {
   const now = new Date();
@@ -457,6 +496,32 @@ const upcomingConcerts = computed(() => {
     .sort((a, b) => a.date.localeCompare(b.date));
 });
 
+
+const nextConcert = computed(() => upcomingConcerts.value[0]);
+const nextHeadliners = ref("");
+const concertDateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+
+function formatConcertDate(value: string) {
+  const date = new Date(value.slice(0, 10));
+  return Number.isNaN(date.getTime()) ? value : concertDateFormat.format(date);
+}
+
+watch(nextConcert, async (concert, _, onCleanup) => {
+  nextHeadliners.value = "";
+  if (!concert) return;
+  let current = true;
+  onCleanup(() => { current = false; });
+  try {
+    const details = await getConcertDetails(concert.id);
+    if (current) {
+      nextHeadliners.value = details.bands.filter((band) => band.mainAct).map((band) => band.name).join(", ");
+    }
+  } catch {
+    // The concert name and date are available from the dashboard list.
+  }
+});
 
 const pastConcertsTotal = computed(() => {
   if (!stats.value) return null;
@@ -1824,10 +1889,115 @@ async function handleEventUpdated() {
   flex-wrap: wrap;
 }
 
-.dashboard-tables {
+.dashboard-nav {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 3px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dashboard-nav button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.dashboard-nav button[aria-current],
+.dashboard-nav button:hover {
+  color: var(--text);
+  border-bottom-color: currentColor;
+}
+
+.next-concert {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  margin-bottom: 16px;
+}
+
+.next-concert h2 {
+  margin: 0 0 10px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.next-concert-link {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.next-concert-link:hover strong {
+  text-decoration: underline;
+}
+
+.next-date,
+.next-info {
+  min-width: 0;
+}
+
+.next-info {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.next-info strong {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+
+.next-info span {
+  color: var(--muted);
+}
+
+.next-arrow {
+  margin-left: auto;
+  font-size: 1.5rem;
+}
+
+.dashboard-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .dashboard-tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-nav button {
+    padding-inline: 8px;
+  }
+
+  .next-concert-link {
+    flex-wrap: wrap;
+  }
+
+  .next-date {
+    flex-basis: 100%;
+  }
 }
 
 .load-error {

@@ -16,6 +16,7 @@ export interface ConcertListItemDto {
   rating: number; // e.g. 1..10
   venueId?: number;
   venueName?: string;
+  venueCity?: string;
   bandCount?: number;
   participantCount?: number;
   ticketPrice?: number | null;

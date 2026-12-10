@@ -1,20 +1,7 @@
 <template>
-  <div class="section">
-    <div class="section-title">Event</div>
-    <div class="field">
-      <label for="event-name">Name <span class="required">*</span></label>
-      <input id="event-name" v-model.trim="eventNameModel" type="text" required />
-    </div>
-    <div class="grid event-row">
-      <div class="field">
-        <label for="event-datetime">Date & time <span class="required">*</span></label>
-        <input
-          id="event-datetime"
-          v-model="eventDatetimeModel"
-          type="datetime-local"
-          required
-        />
-      </div>
+  <details class="section optional-fields">
+    <summary>Ticket price, rating and notes</summary>
+    <div class="grid">
       <div class="field">
         <label for="event-ticket">Ticket price</label>
         <input
@@ -67,15 +54,13 @@
       <label for="event-notes">Notes</label>
       <textarea id="event-notes" v-model.trim="eventNotesModel" rows="2" class="event-notes" />
     </div>
-  </div>
+  </details>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 
 const props = defineProps<{
-  eventName: string;
-  eventDatetime: string;
   eventRating: string;
   eventNotes: string;
   eventTicketPrice: string;
@@ -83,23 +68,11 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "update:eventName", value: string): void;
-  (e: "update:eventDatetime", value: string): void;
   (e: "update:eventRating", value: string): void;
   (e: "update:eventNotes", value: string): void;
   (e: "update:eventTicketPrice", value: string): void;
   (e: "update:eventHoverRating", value: number | null): void;
 }>();
-
-const eventNameModel = computed({
-  get: () => props.eventName,
-  set: (value) => emit("update:eventName", value),
-});
-
-const eventDatetimeModel = computed({
-  get: () => props.eventDatetime,
-  set: (value) => emit("update:eventDatetime", value),
-});
 
 const eventRatingModel = computed({
   get: () => props.eventRating,

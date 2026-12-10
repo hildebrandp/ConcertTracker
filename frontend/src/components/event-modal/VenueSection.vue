@@ -24,7 +24,7 @@
           &times;
         </button>
       </div>
-      <div v-if="!useNewVenueModel && venueMatches.length" class="suggestions">
+      <div v-if="!useNewVenueModel && !selectedVenueName && venueMatches.length" class="suggestions">
         <button
           v-for="venue in venueMatches"
           :key="venue.id"
@@ -35,15 +35,14 @@
           {{ venue.name }}
         </button>
       </div>
-      <div v-if="selectedVenueName && !useNewVenueModel" class="selected">
-        Selected: {{ selectedVenueName }}
-      </div>
+      <button v-if="!useNewVenueModel && !selectedVenueName" type="button" class="lookup-action"
+        @click="createNewVenue">
+        Create new venue
+      </button>
+      <button v-if="useNewVenueModel" type="button" class="lookup-action" @click="useNewVenueModel = false">
+        Use existing venue
+      </button>
     </div>
-
-    <label class="checkbox">
-      <input v-model="useNewVenueModel" type="checkbox" />
-      Create new venue
-    </label>
 
     <div v-if="useNewVenueModel" class="venue-grid">
       <div class="grid venue-row">
@@ -51,6 +50,14 @@
           <label for="venue-name">Name <span class="required">*</span></label>
           <input id="venue-name" v-model.trim="venueForm.name" type="text" required />
         </div>
+        <div class="field">
+          <label for="venue-city">City</label>
+          <input id="venue-city" v-model.trim="venueForm.city" type="text" />
+        </div>
+      </div>
+
+      <details class="optional-fields">
+        <summary>Venue details</summary>
         <div class="field">
           <label for="venue-rating">Rating</label>
           <div
@@ -84,82 +91,78 @@
           </div>
           <div class="rating-hint">0-10 (half stars)</div>
         </div>
-      </div>
 
-      <div class="grid venue-row">
-        <div class="field">
-          <label for="venue-type">Type</label>
-          <select id="venue-type" v-model="venueForm.type">
-            <option value="">Select...</option>
-            <option v-for="type in venueTypeOptions" :key="type" :value="type">
-              {{ type }}
-            </option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="venue-indoor">Indoor/Outdoor</label>
-          <select id="venue-indoor" v-model="venueForm.indoor_outdoor">
-            <option value="">Select...</option>
-            <option value="indoor">Indoor</option>
-            <option value="outdoor">Outdoor</option>
-            <option value="mixed">Mixed</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="venue-capacity">Capacity</label>
-          <input id="venue-capacity" v-model.trim="venueForm.capacity" type="text" />
-        </div>
-      </div>
-
-      <div class="grid venue-row">
-        <div class="field full-row">
-          <label for="venue-website">Website</label>
-          <input id="venue-website" v-model.trim="venueForm.website" type="text" />
-        </div>
-      </div>
-
-      <div class="venue-section">
-        <div class="venue-section-title">Venue Address</div>
-        <div class="grid venue-address">
-          <div class="field">
-            <label for="venue-address">Address</label>
-            <input id="venue-address" v-model.trim="venueForm.address" type="text" />
-          </div>
-          <div class="field">
-            <label for="venue-postal">Postal code</label>
-            <input id="venue-postal" v-model.trim="venueForm.postal_code" type="text" />
-          </div>
-          <div class="field">
-            <label for="venue-city">City</label>
-            <input id="venue-city" v-model.trim="venueForm.city" type="text" />
-          </div>
-          <div class="field">
-            <label for="venue-country">Country</label>
-            <input id="venue-country" v-model.trim="venueForm.country" type="text" />
-          </div>
-          <div class="field">
-            <label for="venue-state">State</label>
-            <input id="venue-state" v-model.trim="venueForm.state" type="text" />
-          </div>
-        </div>
         <div class="grid venue-row">
           <div class="field">
-            <label for="venue-latitude">Latitude</label>
-            <input id="venue-latitude" v-model.trim="venueForm.latitude" type="text" />
+            <label for="venue-type">Type</label>
+            <select id="venue-type" v-model="venueForm.type">
+              <option value="">Select...</option>
+              <option v-for="type in venueTypeOptions" :key="type" :value="type">
+                {{ type }}
+              </option>
+            </select>
           </div>
           <div class="field">
-            <label for="venue-longitude">Longitude</label>
-            <input id="venue-longitude" v-model.trim="venueForm.longitude" type="text" />
+            <label for="venue-indoor">Indoor/Outdoor</label>
+            <select id="venue-indoor" v-model="venueForm.indoor_outdoor">
+              <option value="">Select...</option>
+              <option value="indoor">Indoor</option>
+              <option value="outdoor">Outdoor</option>
+              <option value="mixed">Mixed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="venue-capacity">Capacity</label>
+            <input id="venue-capacity" v-model.trim="venueForm.capacity" type="text" />
           </div>
         </div>
-      </div>
 
-      <div class="grid venue-row">
-        <div class="field full-row">
-          <label for="venue-notes">Notes</label>
-          <textarea id="venue-notes" v-model.trim="venueForm.notes" rows="2" class="venue-notes" />
+        <div class="grid venue-row">
+          <div class="field full-row">
+            <label for="venue-website">Website</label>
+            <input id="venue-website" v-model.trim="venueForm.website" type="text" />
+          </div>
         </div>
-      </div>
+
+        <div class="venue-section">
+          <div class="venue-section-title">Venue Address</div>
+          <div class="grid venue-address">
+            <div class="field">
+              <label for="venue-address">Address</label>
+              <input id="venue-address" v-model.trim="venueForm.address" type="text" />
+            </div>
+            <div class="field">
+              <label for="venue-postal">Postal code</label>
+              <input id="venue-postal" v-model.trim="venueForm.postal_code" type="text" />
+            </div>
+            <div class="field">
+              <label for="venue-country">Country</label>
+              <input id="venue-country" v-model.trim="venueForm.country" type="text" />
+            </div>
+            <div class="field">
+              <label for="venue-state">State</label>
+              <input id="venue-state" v-model.trim="venueForm.state" type="text" />
+            </div>
+          </div>
+          <div class="grid venue-row">
+            <div class="field">
+              <label for="venue-latitude">Latitude</label>
+              <input id="venue-latitude" v-model.trim="venueForm.latitude" type="text" />
+            </div>
+            <div class="field">
+              <label for="venue-longitude">Longitude</label>
+              <input id="venue-longitude" v-model.trim="venueForm.longitude" type="text" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid venue-row">
+          <div class="field full-row">
+            <label for="venue-notes">Notes</label>
+            <textarea id="venue-notes" v-model.trim="venueForm.notes" rows="2" class="venue-notes" />
+          </div>
+        </div>
+      </details>
     </div>
   </div>
 </template>
@@ -212,6 +215,11 @@ const venueQueryModel = computed({
   get: () => props.venueQuery,
   set: (value) => emit("update:venueQuery", value),
 });
+
+function createNewVenue() {
+  if (!props.venueForm.name) props.venueForm.name = venueQueryModel.value;
+  useNewVenueModel.value = true;
+}
 
 const venueRatingValue = computed(() => {
   const base = props.venueHoverRating ?? Number(props.venueForm.rating);

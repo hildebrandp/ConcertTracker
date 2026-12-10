@@ -1,13 +1,21 @@
 ﻿<template>
   <div v-if="open" class="backdrop" @click.self="$emit('close')">
-    <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="concert-details-title">
       <div class="modal-header">
         <div class="title">
-          <div class="name">{{ details?.name ?? "Loading..." }}</div>
+          <h2 id="concert-details-title" class="name">{{ details?.name ?? "Concert details" }}</h2>
           <div class="meta" v-if="details">
             <span class="meta-item">{{ details.date.slice(0, 10) }}</span>
-            <span class="meta-sep">-</span>
-            <span class="meta-item">Rating {{ details.rating }}</span>
+            <button
+              v-if="details.venueName && details.venueId"
+              type="button"
+              class="meta-link"
+              @click="$emit('show-venue', details.venueId)"
+            >
+              {{ details.venueName }}
+            </button>
+            <span v-else-if="details.venueName" class="meta-item">{{ details.venueName }}</span>
+            <span v-if="details.rating != null" class="meta-item">Rating {{ details.rating }}/10</span>
             <span class="star-readonly" v-if="details.rating !== null && details.rating !== undefined">
               <span
                 v-for="star in 5"
@@ -18,16 +26,6 @@
                 &#9733;
               </span>
             </span>
-            <span v-if="details.venueName" class="meta-sep">-</span>
-            <button
-              v-if="details.venueName && details.venueId"
-              type="button"
-              class="meta-link"
-              @click="$emit('show-venue', details.venueId)"
-            >
-              {{ details.venueName }}
-            </button>
-            <span v-else-if="details.venueName" class="meta-item">{{ details.venueName }}</span>
           </div>
           <div v-else class="meta muted">Loading...</div>
         </div>
@@ -36,17 +34,6 @@
       </div>
 
       <div class="modal-body">
-        <ConcertDetailsBands
-          :details="details"
-          :main-acts="mainActs"
-          :supporters="supporters"
-          :main-act-title="mainActTitle"
-          :supporters-title="supportersTitle"
-          :has-setlist="hasSetlist"
-          @show-band="$emit('show-band', $event)"
-          @open-setlist="openSetlist"
-        />
-
         <ConcertParticipantsPanel
           :details="details"
           :available-participants="availableParticipants"
@@ -59,11 +46,20 @@
           @remove-participant="removeParticipant"
         />
 
+        <ConcertDetailsBands
+          v-if="details"
+          :key="details.id"
+          :bands="sortedBands"
+          :setlist-songs="setlistSongs"
+          @show-band="$emit('show-band', $event)"
+          @edit-setlist="openSetlist"
+        />
+
         <div v-if="error" class="error">
           {{ error }}
         </div>
 
-        <div class="modal-footer">
+        <div v-if="details" class="modal-footer">
           <button type="button" class="danger" @click="$emit('delete-event')">
             Delete event
           </button>
@@ -133,21 +129,11 @@ const { open, details, error } = toRefs(props);
 const sortedBands = computed(() => {
   if (!details.value) return [];
   return [...details.value.bands].sort((a, b) => {
-    const orderA = a.runningOrder ?? -Infinity;
-    const orderB = b.runningOrder ?? -Infinity;
-    if (orderA === orderB) {
-      return a.name.localeCompare(b.name);
-    }
-    return orderB - orderA;
+    const orderA = a.runningOrder ?? Number.MAX_SAFE_INTEGER;
+    const orderB = b.runningOrder ?? Number.MAX_SAFE_INTEGER;
+    return orderA - orderB || a.name.localeCompare(b.name);
   });
 });
-
-const mainActs = computed(() => sortedBands.value.filter((b) => b.mainAct));
-const supporters = computed(() => sortedBands.value.filter((b) => !b.mainAct));
-const mainActTitle = computed(() => (mainActs.value.length === 1 ? "Main Act" : "Main Acts"));
-const supportersTitle = computed(() =>
-  supporters.value.length === 1 ? "Supporter" : "Supporters"
-);
 
 type EventBandEntry = ConcertDetailsDto["bands"][number];
 
@@ -163,11 +149,7 @@ const participantName = ref("");
 const participantError = ref<string | null>(null);
 const participantRemoving = ref<Record<number, boolean>>({});
 
-const setlistDisplay = computed(() =>
-  normalizeSetlistLines(setlistBand.value?.setlist ?? "").map((line) =>
-    line.replace(/^\s*\d+[\.\)]\s*/, "")
-  )
-);
+const setlistDisplay = computed(() => setlistBand.value ? setlistSongs(setlistBand.value) : []);
 const setlistDate = computed(() => {
   if (!details.value?.date) return "";
   return details.value.date.slice(0, 10);
@@ -190,10 +172,8 @@ function starFillValue(starIndex: number, rating: number) {
 
 function openSetlist(band: EventBandEntry) {
   setlistBand.value = band;
-  setlistDraft.value = stripSetlistNumbers(band.setlist ?? "");
-  setlistError.value = null;
-  setlistEditOpen.value = false;
   setlistOpen.value = true;
+  startEditSetlist();
 }
 
 function closeSetlist() {
@@ -207,7 +187,10 @@ function closeSetlist() {
 watch(
   open,
   async (isOpen) => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      closeSetlist();
+      return;
+    }
     participantError.value = null;
     try {
       participants.value = await getConcertParticipants();
@@ -238,8 +221,8 @@ function buildNumberedSetlist(text: string) {
   return lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
 }
 
-function hasSetlist(band: EventBandEntry) {
-  return normalizeSetlistLines(band.setlist ?? "").length > 0;
+function setlistSongs(band: EventBandEntry) {
+  return normalizeSetlistLines(band.setlist ?? "").map((line) => line.replace(/^\s*\d+[\.\)]\s*/, ""));
 }
 
 function startEditSetlist() {
@@ -400,6 +383,9 @@ async function removeParticipant(participant: { id: number; displayName: string 
   border-radius: 12px;
   border: 1px solid var(--border);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
 }
 
 .modal-header {
@@ -412,6 +398,8 @@ async function removeParticipant(participant: { id: number; displayName: string 
 }
 
 .title .name {
+  margin: 0;
+  overflow-wrap: anywhere;
   font-size: 25px;
   font-weight: 700;
   color: var(--text);
@@ -420,15 +408,11 @@ async function removeParticipant(participant: { id: number; displayName: string 
 .meta {
   margin-top: 4px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--muted);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-
-.meta-sep {
-  color: rgba(0, 0, 0, 0.3);
 }
 
 .meta-link {
@@ -436,7 +420,7 @@ async function removeParticipant(participant: { id: number; displayName: string 
   background: none;
   padding: 0;
   font: inherit;
-  color: #0b4da2;
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -473,7 +457,9 @@ async function removeParticipant(participant: { id: number; displayName: string 
 .modal-body {
   padding: 16px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  overscroll-behavior: contain;
   gap: 16px;
 }
 
@@ -524,25 +510,28 @@ async function removeParticipant(participant: { id: number; displayName: string 
 }
 
 @media (max-width: 720px) {
+  .backdrop {
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
   .modal-header {
-    flex-direction: column;
-    align-items: flex-start;
+    gap: 8px;
   }
 
-  .close {
-    align-self: flex-end;
-  }
-
-  .modal-body {
-    grid-template-columns: 1fr;
+  .close,
+  .modal-footer button {
+    min-height: 44px;
   }
 
   .modal-footer {
-    flex-direction: column;
-  }
-
-  .danger {
-    width: 100%;
+    flex-wrap: wrap;
   }
 }
 </style>

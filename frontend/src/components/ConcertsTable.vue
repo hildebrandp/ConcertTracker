@@ -2,10 +2,23 @@
   <div class="table-card">
     <div class="table-header">
       <h2>{{ title }}</h2>
-      <div class="hint">{{ hint }}</div>
+      <div v-if="!compact && hint" class="hint">{{ hint }}</div>
     </div>
 
-    <table class="table">
+    <ul v-if="compact && concerts.length" class="compact-concerts">
+      <li v-for="concert in concerts" :key="concert.id">
+        <button type="button" @click="$emit('select', concert.id)">
+          <time :datetime="formatDate(concert.date)">{{ formatDate(concert.date) }}</time>
+          <span>
+            <strong>{{ concert.name }}</strong>
+            <span v-if="concert.venueName" class="compact-venue">{{ concert.venueName }}</span>
+          </span>
+        </button>
+      </li>
+    </ul>
+    <p v-else-if="compact" class="empty">{{ emptyMessage }}</p>
+
+    <table v-else class="table">
       <thead>
         <tr>
           <th
@@ -36,6 +49,8 @@
           class="row"
           :class="{ upcoming: isUpcoming(c.date) }"
           @click="$emit('select', c.id)"
+          @keydown.enter.prevent="$emit('select', c.id)"
+          @keydown.space.prevent="$emit('select', c.id)"
           role="button"
           tabindex="0"
         >
@@ -76,6 +91,8 @@ const props = withDefaults(
     concerts: ConcertListItemDto[];
     title?: string;
     hint?: string;
+    compact?: boolean;
+    emptyMessage?: string;
     sortable?: boolean;
     sortKey?: SortKey;
     sortDir?: "asc" | "desc";
@@ -83,6 +100,7 @@ const props = withDefaults(
   {
     title: "All attended Concerts",
     hint: "Click a row to see details",
+    emptyMessage: "No concerts found.",
     sortable: true,
     sortKey: "date",
     sortDir: "desc",
@@ -183,6 +201,46 @@ function countdownLabel(iso: string) {
 .hint {
   font-size: 12px;
   color: rgba(0, 0, 0, 0.55);
+}
+
+.compact-concerts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.compact-concerts li + li {
+  border-top: 1px solid var(--border);
+}
+
+.compact-concerts button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.compact-concerts button:hover strong {
+  text-decoration: underline;
+}
+
+.compact-concerts time,
+.compact-venue {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.compact-venue {
+  margin-top: 3px;
 }
 
 .table {

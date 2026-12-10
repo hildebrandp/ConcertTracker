@@ -1,20 +1,22 @@
 ﻿<template>
   <div v-if="open" class="backdrop" @click.self="$emit('close')">
-    <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="event-form-title">
       <div class="modal-header">
-        <div class="title">{{ isUpdate ? "Update concert event" : "Add concert event" }}</div>
+        <div id="event-form-title" class="title">{{ isUpdate ? "Update concert event" : "Add concert event" }}</div>
         <button class="close" type="button" @click="$emit('close')">Close</button>
       </div>
 
-      <form class="modal-body" @submit.prevent="save">
-        <EventSection
-          v-model:eventName="eventName"
-          v-model:eventDatetime="eventDatetime"
-          v-model:eventRating="eventRating"
-          v-model:eventNotes="eventNotes"
-          v-model:eventTicketPrice="eventTicketPrice"
-          v-model:eventHoverRating="eventHoverRating"
-        />
+      <form class="modal-body" @submit.prevent="save" @invalid.capture="revealInvalidField">
+        <div class="section grid">
+          <div class="field">
+            <label for="event-datetime">Date &amp; time <span class="required">*</span></label>
+            <input id="event-datetime" v-model="eventDatetime" type="datetime-local" required />
+          </div>
+          <div class="field">
+            <label for="event-name">Event name <span class="required">*</span></label>
+            <input id="event-name" v-model.trim="eventName" type="text" required />
+          </div>
+        </div>
 
         <VenueSection
           v-model:useNewVenue="useNewVenue"
@@ -34,10 +36,13 @@
           <div v-for="(band, index) in bandEntries" :key="band.localId" class="band-entry">
             <div class="band-header">
               <div class="field">
-                <label>Band</label>
+                <label :for="`event-band-${band.localId}`">Band</label>
                 <div v-if="band.mode === 'existing'" class="inline-input">
                   <input
+                    :id="`event-band-${band.localId}`"
                     v-model.trim="band.query"
+                    :aria-invalid="noBandMatches(band) || undefined"
+                    :aria-describedby="noBandMatches(band) ? `event-band-help-${band.localId}` : undefined"
                     type="text"
                     placeholder="Search band..."
                     @input="clearSelectedBand(band)"
@@ -54,12 +59,31 @@
                 </div>
                 <input
                   v-else
+                  :id="`event-band-${band.localId}`"
                   v-model.trim="band.newBand.name"
                   type="text"
                   placeholder="Band name"
                   class="band-name-input"
                   required
                 />
+                <div v-if="band.mode === 'existing' && !band.selectedBandId && bandMatches(band).length" class="suggestions">
+                  <button
+                    v-for="match in bandMatches(band)"
+                    :key="match.id"
+                    type="button"
+                    class="suggestion"
+                    @click="selectBand(band, match)"
+                  >
+                    {{ match.name }}
+                  </button>
+                </div>
+                <p v-if="noBandMatches(band)" :id="`event-band-help-${band.localId}`" class="field-error">
+                  No matching band. Check the spelling or create a new band.
+                </p>
+                <button v-if="band.mode === 'new' || !band.selectedBandId" type="button"
+                  class="lookup-action" @click="toggleBandMode(band)">
+                  {{ band.mode === "existing" ? "Create new band" : "Use existing band" }}
+                </button>
               </div>
               <label class="band-flag">
                 <input v-model="band.mainAct" type="checkbox" />
@@ -69,6 +93,7 @@
                 <button
                   type="button"
                   class="ghost"
+                  v-if="bandEntries.length > 1"
                   :disabled="index === 0"
                   @click="moveBandUp(index)"
                 >
@@ -77,13 +102,11 @@
                 <button
                   type="button"
                   class="ghost"
+                  v-if="bandEntries.length > 1"
                   :disabled="index === bandEntries.length - 1"
                   @click="moveBandDown(index)"
                 >
                   Move down
-                </button>
-                <button type="button" class="secondary" @click="toggleBandMode(band)">
-                  {{ band.mode === "existing" ? "New band" : "Use existing" }}
                 </button>
                 <button type="button" class="ghost" @click="removeBand(index)">
                   Remove
@@ -91,99 +114,94 @@
               </div>
             </div>
 
-            <div v-if="band.mode === 'existing' && bandMatches(band).length" class="suggestions">
-              <button
-                v-for="match in bandMatches(band)"
-                :key="match.id"
-                type="button"
-                class="suggestion"
-                @click="selectBand(band, match)"
-              >
-                {{ match.name }}
-              </button>
-            </div>
-            <div v-if="band.mode === 'existing' && band.selectedBandName" class="selected">
-              Selected: {{ band.selectedBandName }}
-            </div>
-
-            <div class="field band-rating">
-              <label>Performance rating</label>
-              <div
-                class="star-rating"
-                role="radiogroup"
-                aria-label="Event band rating"
-                @mouseleave="clearBandHover(band)"
-              >
-                <span v-for="star in 5" :key="star" class="star">
-                  <span class="star-icon" :style="{ '--fill': `${bandStarFill(band, star)}%` }">
-                    &#9733;
+            <details class="optional-fields">
+              <summary>Performance and band details</summary>
+              <div class="field band-rating">
+                <label>Performance rating</label>
+                <div
+                  class="star-rating"
+                  role="radiogroup"
+                  aria-label="Event band rating"
+                  @mouseleave="clearBandHover(band)"
+                >
+                  <span v-for="star in 5" :key="star" class="star">
+                    <span class="star-icon" :style="{ '--fill': `${bandStarFill(band, star)}%` }">
+                      &#9733;
+                    </span>
+                    <button
+                      type="button"
+                      class="half left"
+                      :aria-label="`Set rating to ${star * 2 - 1}`"
+                      @click="setBandRating(band, star * 2 - 1)"
+                      @mouseenter="setBandHover(band, star * 2 - 1)"
+                    ></button>
+                    <button
+                      type="button"
+                      class="half right"
+                      :aria-label="`Set rating to ${star * 2}`"
+                      @click="setBandRating(band, star * 2)"
+                      @mouseenter="setBandHover(band, star * 2)"
+                    ></button>
                   </span>
-                  <button
-                    type="button"
-                    class="half left"
-                    :aria-label="`Set rating to ${star * 2 - 1}`"
-                    @click="setBandRating(band, star * 2 - 1)"
-                    @mouseenter="setBandHover(band, star * 2 - 1)"
-                  ></button>
-                  <button
-                    type="button"
-                    class="half right"
-                    :aria-label="`Set rating to ${star * 2}`"
-                    @click="setBandRating(band, star * 2)"
-                    @mouseenter="setBandHover(band, star * 2)"
-                  ></button>
-                </span>
-                <button type="button" class="star-clear" @click="setBandRating(band, 0)">
-                  Clear
-                </button>
+                  <button type="button" class="star-clear" @click="setBandRating(band, 0)">
+                    Clear
+                  </button>
+                </div>
+                <div class="rating-hint">0-10 (half stars)</div>
               </div>
-              <div class="rating-hint">0-10 (half stars)</div>
-            </div>
 
-            <div v-if="band.mode === 'new'" class="grid">
-              <div class="field">
-                <label>Genre</label>
-                <input
-                  v-model.trim="band.newBand.genre"
-                  type="text"
-                  class="band-input"
-                  list="band-genre-options"
-                />
-              </div>
-              <div class="field">
-                <label>Origin country</label>
-                <input
-                  v-model.trim="band.newBand.origin_country"
-                  type="text"
-                  class="band-input"
-                  list="band-origin-options"
-                />
-              </div>
-              <div class="grid band-row full-row">
+              <div v-if="band.mode === 'new'" class="grid">
                 <div class="field">
-                  <label>Plex Link</label>
-                  <input v-model.trim="band.newBand.link" type="text" class="band-input" />
+                  <label>Genre</label>
+                  <input
+                    v-model.trim="band.newBand.genre"
+                    type="text"
+                    class="band-input"
+                    list="band-genre-options"
+                  />
                 </div>
                 <div class="field">
-                  <label>Website</label>
-                  <input v-model.trim="band.newBand.website" type="text" class="band-input" />
+                  <label>Origin country</label>
+                  <input
+                    v-model.trim="band.newBand.origin_country"
+                    type="text"
+                    class="band-input"
+                    list="band-origin-options"
+                  />
+                </div>
+                <div class="grid band-row full-row">
+                  <div class="field">
+                    <label>Plex Link</label>
+                    <input v-model.trim="band.newBand.link" type="text" class="band-input" />
+                  </div>
+                  <div class="field">
+                    <label>Website</label>
+                    <input v-model.trim="band.newBand.website" type="text" class="band-input" />
+                  </div>
+                </div>
+                <div class="field full-row">
+                  <label>Notes</label>
+                  <textarea
+                    v-model.trim="band.newBand.notes"
+                    rows="2"
+                    class="band-textarea band-notes"
+                  />
                 </div>
               </div>
-              <div class="field full-row">
-                <label>Notes</label>
-                <textarea
-                  v-model.trim="band.newBand.notes"
-                  rows="2"
-                  class="band-textarea band-notes"
-                />
-              </div>
-            </div>
+            </details>
           </div>
 
           <button type="button" class="secondary" @click="addBand">
-            Add another band
+            {{ bandEntries.length ? "Add another band" : "Add band" }}
           </button>
         </div>
+
+        <EventSection
+          v-model:eventRating="eventRating"
+          v-model:eventNotes="eventNotes"
+          v-model:eventTicketPrice="eventTicketPrice"
+          v-model:eventHoverRating="eventHoverRating"
+        />
 
         <div v-if="loadError" class="error">
           {{ loadError }}
@@ -191,7 +209,7 @@
         <div v-if="loadEventError" class="error">
           {{ loadEventError }}
         </div>
-        <div v-if="error" class="error">
+        <div v-if="error" class="error" role="alert">
           {{ error }}
         </div>
 
@@ -568,6 +586,11 @@ function bandMatches(entry: BandEntry) {
     .slice(0, 6);
 }
 
+function noBandMatches(entry: BandEntry) {
+  return entry.mode === "existing" && Boolean(entry.query) &&
+    !entry.selectedBandId && !loading.value && !loadError.value && bandMatches(entry).length === 0;
+}
+
 function selectBand(entry: BandEntry, band: ConcertBandDto) {
   entry.selectedBandId = band.id;
   entry.selectedBandName = band.name;
@@ -670,6 +693,13 @@ function bandStarFill(entry: BandEntry, starIndex: number) {
   return (starValue / 2) * 100;
 }
 
+function revealInvalidField(event: Event) {
+  if (event.target instanceof HTMLElement) {
+    const section = event.target.closest("details");
+    if (section) section.open = true;
+  }
+}
+
 function validateForm() {
   if (!eventName.value.trim()) {
     return "Event name is required.";
@@ -683,6 +713,9 @@ function validateForm() {
     }
   } else if (!selectedVenueId.value) {
     return "Please select an existing venue or create a new one.";
+  }
+  if (bandEntries.value.some((band) => band.mode === "existing" && band.query && !band.selectedBandId)) {
+    return "Select a band from the suggestions or create it as a new band.";
   }
 
   return null;

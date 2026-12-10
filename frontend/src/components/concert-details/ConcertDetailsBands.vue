@@ -1,59 +1,32 @@
 <template>
-  <div class="band-stack">
-    <template v-if="details">
-      <div class="section">
-        <div class="section-title">{{ mainActTitle }}</div>
-        <ul class="list">
-          <li v-for="b in mainActs" :key="b.id" class="band-item">
-            <button type="button" class="band-link" @click="$emit('show-band', b.id)">
-              {{ b.name }}
-            </button>
-            <div class="band-actions">
-              <span class="band-rating">{{ b.rating ?? "-" }}</span>
-              <button
-                type="button"
-                class="band-rating setlist-button"
-                :class="{ 'setlist-ready': hasSetlist(b) }"
-                :disabled="!b.eventBandId"
-                @click="$emit('open-setlist', b)"
-              >
-                Setlist
-              </button>
-            </div>
-          </li>
-          <li v-if="mainActs.length === 0" class="muted">No main acts recorded.</li>
-        </ul>
-      </div>
+  <section class="section performances" aria-labelledby="concert-performances">
+    <h3 id="concert-performances" class="section-title">Performances</h3>
+    <ul v-if="bands.length" class="list">
+      <li v-for="band in bands" :key="band.eventBandId ?? band.id" class="performance">
+        <div class="performance-heading">
+          <button type="button" class="band-link" @click="$emit('show-band', band.id)">
+            {{ band.name }}
+          </button>
+          <span v-if="band.mainAct" class="muted">Main act</span>
+          <span v-if="band.rating != null" class="band-rating">{{ band.rating }}/10</span>
+        </div>
 
-      <div class="section">
-        <div class="section-title">{{ supportersTitle }}</div>
-        <ul class="list">
-          <li v-for="b in supporters" :key="b.id" class="band-item">
-            <button type="button" class="band-link" @click="$emit('show-band', b.id)">
-              {{ b.name }}
-            </button>
-            <div class="band-actions">
-              <span class="band-rating">{{ b.rating ?? "-" }}</span>
-              <button
-                type="button"
-                class="band-rating setlist-button"
-                :class="{ 'setlist-ready': hasSetlist(b) }"
-                :disabled="!b.eventBandId"
-                @click="$emit('open-setlist', b)"
-              >
-                Setlist
-              </button>
-            </div>
-          </li>
-          <li v-if="supporters.length === 0" class="muted">No supporters recorded.</li>
-        </ul>
-      </div>
-    </template>
-    <div v-else class="section">
-      <div class="section-title">Bands</div>
-      <div class="muted">Loading...</div>
-    </div>
-  </div>
+        <details v-if="band.setlist?.trim()" class="performance-setlist">
+          <summary>Setlist</summary>
+          <ol>
+            <li v-for="(song, index) in setlistSongs(band)" :key="index">{{ song }}</li>
+          </ol>
+          <button v-if="band.eventBandId" type="button" class="setlist-button" @click="$emit('edit-setlist', band)">
+            Edit setlist
+          </button>
+        </details>
+        <button v-else-if="band.eventBandId" type="button" class="setlist-button" @click="$emit('edit-setlist', band)">
+          Add setlist
+        </button>
+      </li>
+    </ul>
+    <p v-else class="muted">No performances recorded.</p>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -62,18 +35,62 @@ import type { ConcertDetailsDto } from "../../api/types";
 type EventBandEntry = ConcertDetailsDto["bands"][number];
 
 defineProps<{
-  details: ConcertDetailsDto | null;
-  mainActs: EventBandEntry[];
-  supporters: EventBandEntry[];
-  mainActTitle: string;
-  supportersTitle: string;
-  hasSetlist: (band: EventBandEntry) => boolean;
+  bands: EventBandEntry[];
+  setlistSongs: (band: EventBandEntry) => string[];
 }>();
 
 defineEmits<{
   (e: "show-band", bandId: number): void;
-  (e: "open-setlist", band: EventBandEntry): void;
+  (e: "edit-setlist", band: EventBandEntry): void;
 }>();
 </script>
 
 <style scoped src="./concertDetails.css"></style>
+
+<style scoped>
+.section-title {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.performance + .performance {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.performance-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.performance-heading .band-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.performance-heading .band-rating {
+  margin-left: auto;
+}
+
+.performance-setlist summary,
+.setlist-button {
+  padding: 8px 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.setlist-button {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+}
+
+.performance-setlist ol {
+  margin: 4px 0;
+  padding-left: 1.75rem;
+  overflow-wrap: anywhere;
+}
+</style>

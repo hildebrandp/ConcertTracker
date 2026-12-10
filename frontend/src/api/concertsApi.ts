@@ -321,14 +321,14 @@ async function mapConcertOverviewData(
     new Set(events.map((event) => event.id).filter(Boolean))
   );
 
-  const venueNameById = new Map<number, string>();
+  const venueById = new Map<number, ConcertVenueDetailsDto>();
   const bandCountById = new Map<number, number>();
 
   await Promise.all([
     ...venueIds.map(async (venueId) => {
       try {
-        const venueRes = await http.get<ConcertVenueDto>(`/concertVenues/${venueId}`);
-        venueNameById.set(venueId, venueRes.data.name);
+        const venueRes = await http.get<ConcertVenueDetailsDto>(`/concertVenues/${venueId}`);
+        venueById.set(venueId, venueRes.data);
       } catch {
         // Ignore missing venue names; UI will show a fallback.
       }
@@ -349,7 +349,8 @@ async function mapConcertOverviewData(
     name: event.name,
     rating: event.rating ?? 0,
     venueId: event.venue_id,
-    venueName: venueNameById.get(event.venue_id),
+    venueName: venueById.get(event.venue_id)?.name,
+    venueCity: venueById.get(event.venue_id)?.city ?? undefined,
     bandCount: bandCountById.get(event.id),
     ticketPrice: event.ticketPrice ?? null,
   }));
