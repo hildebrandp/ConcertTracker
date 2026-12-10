@@ -1,0 +1,9 @@
+**
+!backend/
+!backend/database/
+!backend/database/concert_tracker.sql
+!backend/database/migrations/
+!backend/database/migrations/*.sql
+!deploy/
+!deploy/server/
+!deploy/server/limit-db-runtime.sh

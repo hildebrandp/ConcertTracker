@@ -2,7 +2,9 @@ name: concerttracker-server
 
 services:
   db:
-    image: mariadb:10.11 # https://hub.docker.com/_/mariadb
+    build:
+      context: .
+      dockerfile: deploy/server/database.Dockerfile
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: ${MARIADB_DATABASE:-concert_tracker}
@@ -16,96 +18,6 @@ services:
       retries: 20
     volumes:
       - db_data:/var/lib/mysql
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/deploy/server/limit-db-runtime.sh
-        target: /docker-entrypoint-initdb.d/099_limit_runtime.sh
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/concert_tracker.sql
-        target: /docker-entrypoint-initdb.d/001_init.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/001_accounts.sql
-        target: /docker-entrypoint-initdb.d/002_accounts.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/004_admin_webauthn.sql
-        target: /docker-entrypoint-initdb.d/003_admin_webauthn.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/005_session_role.sql
-        target: /docker-entrypoint-initdb.d/004_session_role.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/006_passkey_setup_session.sql
-        target: /docker-entrypoint-initdb.d/005_passkey_setup_session.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/007_account_administration.sql
-        target: /docker-entrypoint-initdb.d/006_account_administration.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/002_concert_ownership.sql
-        target: /docker-entrypoint-initdb.d/007_concert_ownership.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/008_passkey_recovery.sql
-        target: /docker-entrypoint-initdb.d/008_passkey_recovery.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/009_sensitive_confirmation.sql
-        target: /docker-entrypoint-initdb.d/009_sensitive_confirmation.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/010_auth_cleanup_indexes.sql
-        target: /docker-entrypoint-initdb.d/010_auth_cleanup_indexes.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/011_shared_auth_limits.sql
-        target: /docker-entrypoint-initdb.d/011_shared_auth_limits.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/012_totp_and_trusted_devices.sql
-        target: /docker-entrypoint-initdb.d/012_totp_and_trusted_devices.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/013_user_profiles.sql
-        target: /docker-entrypoint-initdb.d/013_user_profiles.sql
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${CONCERTTRACKER_STACK_DIR:-.}/backend/database/migrations/014_concert_sharing.sql
-        target: /docker-entrypoint-initdb.d/014_concert_sharing.sql
-        read_only: true
-        bind:
-          create_host_path: false
 
   backend:
     # Project images: https://hub.docker.com/r/schisskiss/concerttracker_backend
