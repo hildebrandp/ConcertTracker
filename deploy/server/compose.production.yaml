@@ -58,13 +58,15 @@ services:
     image: schisskiss/concerttracker_frontend:latest
     restart: unless-stopped
     environment:
-      TRUSTED_EDGE_PROXY_CIDR: ${CONCERTTRACKER_CADDY_IP:-172.30.178.2}/32
+      TRUSTED_EDGE_PROXY_CIDR: ${CONCERTTRACKER_PROXY_IP:?Set the OPNsense upstream source IP}/32
     depends_on:
       - backend
     networks:
       default:
         ipv4_address: ${CONCERTTRACKER_FRONTEND_IP:-172.30.177.2}
-      edge:
+      ingress:
+    ports:
+      - "${CONCERTTRACKER_BIND_IP:?Set the Docker host LAN IPv4 address}:${CONCERTTRACKER_PORT:-9123}:80"
 
   admin-bootstrap:
     profiles:
@@ -83,24 +85,6 @@ services:
         condition: service_healthy
 
 
-  caddy:
-    image: caddy:2-alpine # https://hub.docker.com/_/caddy
-    restart: unless-stopped
-    environment:
-      CONCERTTRACKER_DOMAIN: ${CONCERTTRACKER_DOMAIN:?Set the public hostname}
-    depends_on:
-      - frontend
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks:
-      edge:
-        ipv4_address: ${CONCERTTRACKER_CADDY_IP:-172.30.178.2}
-
 networks:
   default:
     internal: true
@@ -108,13 +92,7 @@ networks:
       config:
         - subnet: ${CONCERTTRACKER_APP_SUBNET:-172.30.177.0/28}
           ip_range: ${CONCERTTRACKER_APP_DYNAMIC_RANGE:-172.30.177.8/29}
-  edge:
-    ipam:
-      config:
-        - subnet: ${CONCERTTRACKER_EDGE_SUBNET:-172.30.178.0/28}
-          ip_range: ${CONCERTTRACKER_EDGE_DYNAMIC_RANGE:-172.30.178.8/29}
+  ingress:
 
 volumes:
   db_data:
-  caddy_data:
-  caddy_config:

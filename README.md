@@ -93,15 +93,19 @@ To start the services individually:
 
 The [CI workflow](.github/workflows/ci.yml) installs dependencies from both lockfiles, builds both apps, and checks that the backend can read a test record from MariaDB.
 
-## Auf einem Server hosten
+## Security
 
-Die aktuelle Version eignet sich für **privaten Zugriff per SSH-Tunnel**. Jedes angemeldete Konto verwaltet seine eigenen Konzertdaten, und alle Konten verwenden denselben Ortskatalog. Gib ConcertTracker erst öffentlich frei, wenn [die verbleibenden Sicherheitsmaßnahmen und Freigabetests](todo_login.md) umgesetzt sind.
+See [Security](SECURITY.md) for how sign-in, password hashing, MFA, and browser sessions work.
 
-### Server vorbereiten und starten
+## Host on a server
 
-Checke das Repository auf einem Server mit Docker und Docker Compose aus. Das [Server-Beispiel](deploy/server/compose.yaml) baut Frontend und Backend aus diesem Checkout. MariaDB und Backend bleiben im Docker-Netz, das Frontend bindet standardmäßig an `127.0.0.1:1337`, und die Datenbank verwendet ein dauerhaftes Volume.
+The current version is suitable for **private access through an SSH tunnel**. Each signed-in account manages its own concert data, and all accounts share the same venue catalog. Complete the [remaining security work and deployment checks](todo_login.md) before making ConcertTracker publicly accessible.
 
-Führe die folgenden Befehle im Hauptverzeichnis des Repositorys aus:
+### Prepare and start the server
+
+Check out the repository on a server with Docker and Docker Compose. The [example server stack](deploy/server/compose.yaml) builds the frontend and backend from this checkout. MariaDB and the backend stay on the Docker network, the frontend binds to `127.0.0.1:1337` by default, and the database uses a persistent volume.
+
+Run these commands from the repository root.
 
 ```bash
 umask 077
@@ -109,105 +113,74 @@ cp -n deploy/server/.env deploy/server/.env.server
 chmod 600 deploy/server/.env.server
 ```
 
-- Setze in `.env.server` zwei verschiedene generierte Passwörter für `MARIADB_PASSWORD` und `MARIADB_ROOT_PASSWORD`.
-- Setze `BOOTSTRAP_ADMIN_PASSWORD` auf ein separates, generiertes Startpasswort mit mindestens 20 Zeichen. Der Benutzername ist standardmäßig `admin`. Compose liest beide Werte aus der Umgebung und reicht das Startpasswort nur an `admin-bootstrap` weiter. Die ausgefüllte `.env.server` ist von Git ausgeschlossen. [Vorlage für die Umgebungsvariablen](deploy/server/.env)
+- In `.env.server`, set two different generated passwords for `MARIADB_PASSWORD` and `MARIADB_ROOT_PASSWORD`.
+- Set `BOOTSTRAP_ADMIN_PASSWORD` to a separate generated initial password of at least 20 characters. The default username is `admin`. Compose reads both values from the environment and passes the initial password only to `admin-bootstrap`. The completed `.env.server` file is excluded from Git. [Environment variable template](deploy/server/.env)
 
 ```bash
 docker compose --env-file deploy/server/.env.server -f deploy/server/compose.yaml up -d --build
 docker compose --env-file deploy/server/.env.server -f deploy/server/compose.yaml run --build --rm admin-bootstrap
 ```
 
-Bei einer neuen Datenbank legt MariaDB das Basisschema und die Kontotabellen automatisch an. Bei einem vorhandenen Volume zuerst ein Backup erstellen und die [passende Kontomigration](backend/README.md#erstes-admin-konto-anlegen) anwenden. Der Setup-Dienst legt das Konto nur bei leerer Kontotabelle an und markiert es für einen Pflichtwechsel. Eine spätere Änderung der Umgebungsvariable setzt kein bestehendes Passwort zurück. Nach der Einrichtung den Startwert aus der Compose-Umgebung entfernen und bis zum ersten Login im Passwortmanager aufbewahren. Docker-Administratoren können die Umgebung eines laufenden Containers einsehen. Der Setup-Aufruf mit `--rm` entfernt den Container nach dem Anlegen.
+For a new database, MariaDB initializes the base schema and account tables automatically. For an existing volume, create a backup first and apply the [relevant account migration](backend/README.md#erstes-admin-konto-anlegen). The setup service creates an account only when the account table is empty and requires a password change at first sign-in. Changing the environment variable later has no effect on existing passwords. After setup, remove the initial password from the Compose environment and keep it in your password manager until first sign-in. Docker administrators can inspect the environment of a running container. The setup command uses `--rm` to remove the container after it runs.
 
-Öffne den SSH-Tunnel von deinem Rechner aus und rufe anschließend [http://localhost:1337](http://localhost:1337) auf.
+Open the SSH tunnel from your computer, then visit [http://localhost:1337](http://localhost:1337). Replace `benutzer@dein-server` with your SSH username and server address.
 
 ```bash
 ssh -N -L 1337:127.0.0.1:1337 benutzer@dein-server
 ```
 
-### Dasselbe Beispiel in Dockhand verwenden
+### Use the same stack in Dockhand
 
-Lege einen Git-Stack für den Docker-Server an. Wähle den Branch mit diesen Dateien, setze den Compose-Pfad auf `deploy/server/compose.yaml` und das Kontextverzeichnis auf `.`. Dadurch sind die Build-Kontexte und SQL-Dateien außerhalb von `deploy/server` verfügbar. Hinterlege die Werte aus der `.env`-Vorlage in den Stack-Variablen und die beiden Datenbankpasswörter als Dockhand-Secrets. Lass das Profil `setup` beim regulären Deploy deaktiviert. Wenn Dockhand und Docker auf unterschiedlichen Hosts laufen, müssen die SQL-Bind-Mounts auf dem Zielhost verfügbar sein. [Dockhand-Handbuch](https://dockhand.pro/manual/)
+Create a Git stack for the Docker server. Select the branch containing these files, set the Compose path to `deploy/server/compose.yaml`, and set the context directory to `.`. This makes the build contexts and SQL files outside `deploy/server` available. Enter the values from the `.env` template as stack variables and store the two database passwords as Dockhand secrets. Keep the `setup` profile disabled during normal deployments. If Dockhand and Docker run on different hosts, the SQL bind mounts must be available on the target host. [Dockhand manual](https://dockhand.pro/manual/)
 
-Für den einmaligen Admin-Setup-Aufruf verwende auf dem Docker-Host das Compose-Projekt des in Dockhand laufenden Stacks. Übernimm dessen tatsächlichen Projektnamen und Datenbankvariablen, damit der Setup-Container das vorhandene Datenbank-Volume erreicht. Übergebe `BOOTSTRAP_ADMIN_PASSWORD` für diesen Aufruf über die lokale `.env.server` oder die Shell-Umgebung.
+Run the one-time admin setup on the Docker host with the same Compose project name and database settings as the Dockhand stack so the setup container can reach the existing database volume. Provide `BOOTSTRAP_ADMIN_PASSWORD` for this command through the local `.env.server` file or the shell environment. Replace `DEIN_DOCKHAND_PROJEKT` with the actual project name.
 
 ```bash
 docker compose -p DEIN_DOCKHAND_PROJEKT --env-file deploy/server/.env.server \
   -f deploy/server/compose.yaml run --build --rm --no-deps admin-bootstrap
 ```
 
-Der Setup-Container verwendet das Netzwerk des laufenden Stacks. Melde dich anschließend mit `admin` und dem Startpasswort an und ändere das Passwort. Das Menü am Benutzernamen öffnet **User settings** für Passwortänderungen und optionalen Passkey. **General settings** enthält Datenbankexport, Import und Löschen. Unter **User management** können Admins Konten anlegen, Rollen ändern, Konten deaktivieren und Einmallinks zur Einrichtung oder zum Passwort-Reset erstellen. Für einen Passkey muss die Browser-Adresse mit `CLIENT_ORIGIN` übereinstimmen und HTTPS oder `http://localhost` verwenden.
+The setup container uses the running stack's network. Sign in with `admin` and the initial password, then change the password. Open the account menu and choose **User settings** to change your password or optionally set up a passkey. **General settings** contains the database export, import, and deletion options. Under **User management**, administrators can create accounts, change roles, disable accounts, and generate one-time setup or password reset links. Passkeys require the browser's origin to match `CLIENT_ORIGIN` and use HTTPS or `http://localhost`.
 
-Die [Proxy-Konfiguration für den späteren HTTPS-Betrieb](backend/README.md#reverse-proxy-und-anmeldelimits) beschreibt, welche Docker-Adressen und Weiterleitungsheader du dafür setzen musst.
+The [reverse proxy configuration for HTTPS](backend/README.md#reverse-proxy-und-anmeldelimits) explains which Docker addresses and forwarding headers to set.
 
-### Produktions-Stack mit Domain und HTTPS
+### Production stack with a domain and HTTPS
 
-Der Produktions-Stack verwendet Caddy für TLS und veröffentlicht nur TCP 80
-und 443. Caddy beschafft und erneuert das Zertifikat, sobald die Domain und
-beide Ports erreichbar sind. Frontend, Express und MariaDB veröffentlichen
-keine eigenen Ports. Swagger ist in Produktion deaktiviert.
-[Compose-Stack](deploy/server/compose.production.yaml) · [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
+The production stack sits behind an existing HTTPS reverse proxy, such as Caddy on OPNsense. Only the frontend publishes a host port, bound to the Docker host's designated LAN address. The Express API and MariaDB stay on the internal Docker network. [Production Compose stack](deploy/server/compose.production.yaml)
 
-1. Einen DNS-Eintrag für deine Domain auf den Server setzen. Einen AAAA-Eintrag
-   nur dann setzen, wenn der IPv6-Zugriff ebenfalls eingerichtet ist. Firewall
-   und gegebenenfalls Router für TCP 80 und 443 konfigurieren. Dockhand und
-   andere Verwaltungsdienste über das private Netz oder VPN erreichbar halten.
-   Falls 80 oder 443 bereits von einem anderen Proxy belegt sind, zuerst
-   festlegen, welcher Dienst diese Ports übernehmen soll.
-2. `deploy/server/.env.production.example` nach `deploy/server/.env.production`
-   kopieren, die Dateirechte auf `600` setzen und die Werte ausfüllen.
-   `CONCERTTRACKER_DOMAIN` ist der Hostname ohne Schema, etwa
-   `konzerte.example.org`. Bei einem Upgrade die bisherigen
-   Datenbankzugänge und den bestehenden Compose-Projektnamen beibehalten.
-   Beim Wechsel vom privaten Compose-Stack dessen Container und Netzwerke zuerst
-   mit `docker compose down` stoppen. Dabei die Volumes behalten.
-3. In Dockhand für den Produktions-Stack `deploy/server/compose.production.yaml`
-   und Kontext `.` wählen. Die Werte aus der Vorlage im Stack setzen und
-   das Profil `setup` beim regulären Deploy deaktiviert lassen. Für einen
-   CLI-Deploy aus dem Projektverzeichnis:
+1. Point public DNS at the reverse proxy. Configure the proxy to serve HTTPS for your domain and forward requests to `http://<docker-host-lan-ip>:9123`. Restrict access to port 9123 on the Docker host to the proxy. Use the [Caddyfile](deploy/server/Caddyfile) as a reference for the security headers and the Swagger block.
+2. Copy `deploy/server/.env.production.example` to `deploy/server/.env.production`, set its permissions to `600`, and fill in the values. Set `CONCERTTRACKER_DOMAIN` to your hostname without a scheme, `CONCERTTRACKER_BIND_IP` to the Docker host's LAN IPv4 address, and `CONCERTTRACKER_PROXY_IP` to the LAN IPv4 address the reverse proxy uses to reach the frontend. The default upstream port is `9123`. Keep your existing database credentials and Compose project name when upgrading.
+3. In Dockhand, select `deploy/server/compose.production.yaml` and set the context to `.`. Enter the template values in the stack and keep the `setup` profile disabled during normal deployments. When migrating from the bundled Caddy setup, stop the old Caddy container and retain its volumes. To deploy from the CLI, run this command from the project directory.
 
    ```bash
    docker compose --env-file deploy/server/.env.production \
-     -f deploy/server/compose.production.yaml up -d --build
+     -f deploy/server/compose.production.yaml up -d --pull always
    ```
 
-Der Stack nutzt feste interne Adressen für die zwei vertrauenswürdigen
-Proxy-Hops. Falls die voreingestellten Subnetze mit bestehenden Docker- oder
-VPN-Netzen kollidieren, die Subnetze, dynamischen Adressbereiche und festen
-Adressen gemeinsam anpassen. Die festen Adressen liegen außerhalb der
-dynamischen Bereiche. Die Variablen stehen in [compose.https.yaml](deploy/server/compose.https.yaml).
-Die Volumes `caddy_data` und `caddy_config` bei Updates behalten.
+The backend trusts the frontend's fixed address on the internal Docker network. If that subnet overlaps an existing network, adjust the subnet, dynamic allocation range, and frontend address together. The stack uses prebuilt ConcertTracker images and reads its database initialization files from the repository.
 
-Bei einer Neuinstallation den einmaligen Admin-Bootstrap aus der Anleitung
-oben mit der Produktions-Compose-Datei und demselben Projektnamen ausführen.
-Bei einem vorhandenen Volume fehlende
-[Migrationen](backend/README.md#login-schema-vorbereiten) vor dem Upgrade
-anwenden. Die Produktionsvorlage aktiviert verpflichtende Admin-MFA.
-Für Authenticator-Codes den [TOTP-Schlüssel](backend/README.md#authenticator-codes-und-vertrauenswürdige-browser) im Stack setzen. Einrichtung und erste Prüfung des Admin-Kontos im privaten Wartungsfenster
-abschließen. Danach das Startpasswort aus der Deployment-Konfiguration
-entfernen.
+For a new installation, run the one-time admin bootstrap with the same Compose project name as your deployment. The setup service uses the same prebuilt image as the backend.
 
-Die Anleitung zu [Betrieb, Backup und Wiederherstellung](backend/README.md#betrieb-backup-und-wiederherstellung) beschreibt die Datenbankrechte und den Wiederherstellungstest.
+```bash
+docker compose --env-file deploy/server/.env.production \
+  -f deploy/server/compose.production.yaml run --rm admin-bootstrap
+```
 
-#### Freigabe über die echte Domain prüfen
+For an existing volume, apply any missing [migrations](backend/README.md#login-schema-vorbereiten) before upgrading. The production stack requires MFA for administrators. To use authenticator codes, set the [TOTP encryption key](backend/README.md#authenticator-codes-und-vertrauenswürdige-browser) in the stack. Set up and verify the admin account during a private maintenance window, then remove the initial password from the deployment configuration.
 
-Den Test aus einem externen Netz ausführen, zum Beispiel über Mobilfunk.
-Er prüft das öffentliche Zertifikat, die HTTPS-Weiterleitung, die
-Sicherheitsheader, die Zugangssperren der API und das Fehlen von Swagger.
+The [operations, backup, and recovery guide](backend/README.md#betrieb-backup-und-wiederherstellung) covers database permissions and recovery testing.
+
+#### Verify the deployment on your domain
+
+Run the check from an external network, such as a mobile connection. It checks the public certificate, the HTTPS redirect, security headers, API access controls, and whether Swagger is disabled.
 
 ```bash
 ./deploy/server/check-https.sh konzerte.example.org
 ```
 
-Anschließend in Dockhand oder mit `docker compose ps` prüfen, dass nur
-Caddy Ports veröffentlicht. Die Firewall und Portfreigaben für IPv4 und
-gegebenenfalls IPv6 prüfen. In einem Browser über die echte Domain Admin-Login
-mit Passkey, Logout und einen Passwort-Reset für ein Testkonto durchspielen.
-Mit zwei Testkonten bestätigen, dass jedes nur seine Konzerte sieht und
-derselbe Veranstaltungsort verwendet werden kann. Beim Löschen oder
-ersetzenden Import die erneute Bestätigung prüfen.
+Then use Dockhand or `docker compose ps` to confirm that only the frontend publishes a port on the Docker host. Check the firewall and port forwarding for IPv4 and, if applicable, IPv6. In a browser on the actual domain, test admin sign-in with a passkey, sign-out, and a password reset for a test account. Use two test accounts to verify that each sees only its own concerts and that both can use the same venue. Verify that deleting data or replacing it with an import requires fresh confirmation.
 
-## Docker Compose mit vorgefertigten Images
+## Docker Compose with prebuilt images
 
 [configuration.yml](configuration.yml) uses prebuilt frontend and backend images and also starts MariaDB and phpMyAdmin. The web interface is configured for port 1337, the backend for port 4242, and phpMyAdmin for port 8081.
 
@@ -253,4 +226,4 @@ docker compose -f configuration.yml up -d
 
 Keep the instance private until [TODO item 5](Todo.md#5-zugriff-absichern) is complete. The public deployment checks and remaining security tasks still need to be completed.
 
-Use the [production HTTPS stack](#produktions-stack-mit-domain-und-https) for the public deployment. The prebuilt-image configuration above publishes additional service ports and is intended for private use.
+Use the [production HTTPS stack](#production-stack-with-a-domain-and-https) for the public deployment. The prebuilt-image configuration above publishes additional service ports and is intended for private use.
